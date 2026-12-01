@@ -41,6 +41,7 @@
     cd_cam: ['PC 카메라로 <b>몸·손·사물·색</b>을 알아보는 AI 카메라 블록이에요. 좌표는 x 0(왼쪽)~100(오른쪽), y 0(아래)~100(위).', 'AI camera blocks that recognize <b>body, hands, objects and colors</b> with the PC camera. x 0 (left)–100 (right), y 0 (bottom)–100 (top).', 'PC のカメラで<b>体・手・物・色</b>を見分ける AI カメラブロック。x 0(左)〜100(右)、y 0(下)〜100(上)。', '用电脑摄像头识别<b>身体、手、物体和颜色</b>的 AI 积木。x 0(左)~100(右)，y 0(下)~100(上)。', 'Bloques de cámara IA que reconocen <b>cuerpo, manos, objetos y colores</b>. x 0 (izq.)–100 (der.), y 0 (abajo)–100 (arriba).'],
     cd_learn: ['내가 <b>가르친 사물</b>을 AI가 알아봐요. AI 학습 창에서 먼저 학습시켜야 해요.', 'Recognizes <b>objects you taught</b>. Train them first in the Teach window.', '<b>自分で教えた物</b>を AI が見分けます。先に学習ウィンドウで学習させよう。', 'AI 识别<b>你教过的物体</b>。请先在训练窗口中训练。', 'Reconoce <b>objetos que enseñaste</b>. Entrénalos primero.'],
     cd_control: ['<b>기다리기·반복·만약</b>처럼 실행 순서를 정해요. 반복은 한 바퀴에 1/30초씩 돌아요.', 'Controls the order: <b>wait, repeat, if</b>. Each loop turn takes 1/30 s.', '<b>待つ・くり返し・もし</b>など実行の順番を決めます。くり返しは 1 回 1/30 秒。', '控制执行顺序，如<b>等待、重复、如果</b>。循环每圈 1/30 秒。', 'Controla el orden: <b>esperar, repetir, si</b>. Cada vuelta dura 1/30 s.'],
+    cd_list: ['<b>리스트</b>는 값을 여러 개 차례대로 담는 상자예요. 번호는 1부터 세고, 값을 넣고·바꾸고·꺼내고·평균을 낼 수 있어요.', 'A <b>list</b> holds many values in order. Positions start at 1; you can add, change, read and average the values.', '<b>リスト</b>は値をいくつも順番に入れる箱。番号は1から数え、入れる・かえる・取り出す・平均を出すができます。', '<b>列表</b>按顺序存放多个值。编号从 1 开始，可以添加、修改、读取并求平均值。', 'Una <b>lista</b> guarda varios valores en orden. Las posiciones empiezan en 1: puedes añadir, cambiar, leer y promediar.'],
     cd_op: ['<b>계산과 비교</b>를 해요. 숫자를 더하거나, 두 값을 비교하거나, 무작위 수를 만들어요.', 'Does <b>math and comparisons</b>: add numbers, compare values, pick random numbers.', '<b>計算と比較</b>をします。たし算、くらべる、ランダムな数など。', '进行<b>计算和比较</b>：加法、比较大小、随机数。', 'Hace <b>cálculos y comparaciones</b>: sumar, comparar, números al azar.'],
     cd_var: ['<b>변수</b>는 숫자를 담아 두는 상자예요. 값을 넣고, 바꾸고, 읽을 수 있어요.', 'A <b>variable</b> is a box that holds a number. You can set it, change it and read it.', '<b>変数</b>は数を入れておく箱。入れる・変える・読むができます。', '<b>变量</b>是存放数字的盒子，可以设置、改变和读取。', 'Una <b>variable</b> es una caja que guarda un número: puedes fijarla, cambiarla y leerla.'],
     cd_out: ['값을 <b>콘솔</b>에 보여 줘서 프로그램이 어떻게 돌아가는지 확인할 수 있어요.', 'Shows values in the <b>console</b> so you can see what your program is doing.', '値を<b>コンソール</b>に表示して、プログラムの動きを確かめられます。', '把值显示在<b>控制台</b>，方便查看程序在做什么。', 'Muestra valores en la <b>consola</b> para ver qué hace tu programa.'],
@@ -105,7 +106,7 @@
     [/^wedo_sound_/, 'sound', 'cat_sound'], [/^wedo_cam_learned_/, 'learn', 'cat_cam'], [/^wedo_cam_/, 'cam', 'cat_cam'],
     [/^wedo_(distance|tilt|button|key_pressed|timer|reset_timer)/, 'sensor', 'cat_sensor'],
     [/^(wedo_wait|wedo_forever|wedo_stop|controls_)/, 'control', 'cat_control'],
-    [/^(math_|logic_|text)/, 'op', 'cat_op'], [/^variables_|^math_change/, 'var', 'cat_var'], [/^wedo_print/, 'out', 'cat_out']
+    [/^(math_|logic_|text)/, 'op', 'cat_op'], [/^variables_|^math_change/, 'var', 'cat_var'], [/^wedo_list_/, 'list', 'cat_list'], [/^wedo_print/, 'out', 'cat_out']
   ];
   function categoryOf(type) {
     if (/^variables_|^math_change$/.test(type)) return ['var', 'cat_var'];
@@ -137,7 +138,8 @@
       // 변수: 읽기만 하고 넣지 않음
       ws.getAllVariables().forEach((v) => {
         const uses = on.filter((b) => b.getField('VAR') && b.getFieldValue('VAR') === v.getId());
-        if (uses.some((b) => b.type === 'variables_get') && !uses.some((b) => b.type === 'variables_set'))
+        const isSet = uses.some((b) => /^(variables_set|wedo_list_(clear|setall|add|insert))$/.test(b.type)) || on.some((b) => b.type === 'wedo_list_foreach' && b.getFieldValue('ITEM') === v.getId());
+        if (uses.some((b) => b.type === 'variables_get') && !isSet)
           out.push({ lv: 'warn', html: fill(t('c_var_unset'), { name: esc(v.name) }), id: uses[0].id });
       });
       // 파워 범위

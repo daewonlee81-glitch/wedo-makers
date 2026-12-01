@@ -535,6 +535,38 @@
 </ul>
 <p class="muted">Lo aprendido se guarda con el proyecto. Para Python en un PC, pon el archivo de <b>Guardar archivo para Python</b> junto a tu .py.</p>
 </div>`],
+    /* ---------- 리스트 (Robomakers_APP 와 같은 블록 · 번호는 1부터) ---------- */
+    cat_list: ["리스트", "Lists", "リスト", "列表", "Listas"],
+    list_name: ["리스트", "list", "リスト", "列表", "lista"],
+    list_item: ["항목", "item", "項目", "项目", "elemento"],
+    b_list_clear: ["%1 을(를) 빈 리스트로 만들기", "make %1 an empty list", "%1 を空のリストにする", "把 %1 设为空列表", "vaciar %1"],
+    tt_list_clear: ["리스트의 항목을 모두 지웁니다. 리스트를 쓰기 전에 한 번 해 두면 좋습니다.", "Removes every item. A good first step before using a list.", "項目をすべて消します。リストを使う前に一度しておくとよいです。", "删除所有项目。使用列表前先做一次比较好。", "Borra todos los elementos. Conviene hacerlo antes de usar una lista."],
+    b_list_setall: ["%1 을(를) %2 (으)로 채우기", "fill %1 with %2", "%1 を %2 でうめる", "用 %2 填充 %1", "llenar %1 con %2"],
+    tt_list_setall: ["쉼표로 나눈 값들로 리스트를 만듭니다. 예: 1, 2, 3 · 빨강, 파랑", "Makes a list from comma-separated values, e.g. 1, 2, 3 or red, blue.", "カンマで区切った値でリストを作ります。例: 1, 2, 3 ・ 赤, 青", "用逗号分隔的值建立列表。例如:1, 2, 3 · 红, 蓝", "Crea una lista con valores separados por comas, p. ej. 1, 2, 3 o rojo, azul."],
+    b_list_add: ["%1 을(를) %2 의 맨 뒤에 추가하기", "add %1 to the end of %2", "%1 を %2 の最後に追加する", "把 %1 加到 %2 的末尾", "añadir %1 al final de %2"],
+    tt_list_add: ["리스트 맨 뒤에 항목을 하나 더합니다.", "Adds one item at the end of the list.", "リストの最後に項目を1つ加えます。", "在列表末尾加一个项目。", "Añade un elemento al final de la lista."],
+    b_list_insert: ["%1 의 %2 번째에 %3 넣기", "insert %3 at position %2 of %1", "%1 の %2 番目に %3 を入れる", "在 %1 的第 %2 项插入 %3", "insertar %3 en la posición %2 de %1"],
+    tt_list_insert: ["그 번째에 항목을 끼워 넣고, 뒤의 항목은 한 칸씩 밀립니다. 번호는 1부터 셉니다.", "Inserts at that position; later items move back one place. Positions start at 1.", "その番目に入れ、後ろの項目は1つずつずれます。番号は1から数えます。", "插入到该位置,后面的项目依次后移。编号从 1 开始。", "Lo inserta en esa posición; los siguientes se desplazan. Las posiciones empiezan en 1."],
+    b_list_set: ["%1 의 %2 번째 항목을 %3 (으)로 바꾸기", "replace item %2 of %1 with %3", "%1 の %2 番目を %3 にかえる", "把 %1 的第 %2 项替换为 %3", "reemplazar el elemento %2 de %1 por %3"],
+    tt_list_set: ["없는 번호면 아무 일도 하지 않습니다.", "Does nothing if the position does not exist.", "ない番号なら何もしません。", "编号不存在时什么也不做。", "No hace nada si la posición no existe."],
+    b_list_delete: ["%1 의 %2 번째 항목 지우기", "delete item %2 of %1", "%1 の %2 番目を消す", "删除 %1 的第 %2 项", "borrar el elemento %2 de %1"],
+    tt_list_delete: ["뒤의 항목이 한 칸씩 당겨집니다. 없는 번호면 아무 일도 하지 않습니다.", "Later items move forward one place. Does nothing if the position does not exist.", "後ろの項目が1つずつ前に来ます。ない番号なら何もしません。", "后面的项目依次前移。编号不存在时什么也不做。", "Los siguientes avanzan un lugar. No hace nada si la posición no existe."],
+    b_list_get: ["%1 의 %2 번째 항목", "item %2 of %1", "%1 の %2 番目", "%1 的第 %2 项", "elemento %2 de %1"],
+    tt_list_get: ["번호는 1부터 셉니다. 없는 번호면 0입니다.", "Positions start at 1. 0 if the position does not exist.", "番号は1から数えます。ない番号なら0です。", "编号从 1 开始。编号不存在时为 0。", "Las posiciones empiezan en 1. 0 si la posición no existe."],
+    b_list_length: ["%1 의 길이", "length of %1", "%1 の長さ", "%1 的长度", "longitud de %1"],
+    tt_list_length: ["리스트에 들어 있는 항목의 개수입니다.", "Number of items in the list.", "リストに入っている項目の数です。", "列表中项目的数量。", "Número de elementos de la lista."],
+    b_list_contains: ["%1 에 %2 이(가) 있나?", "%1 contains %2 ?", "%1 に %2 がある?", "%1 包含 %2 ?", "¿%1 contiene %2 ?"],
+    tt_list_contains: ["리스트에 그 값이 하나라도 있으면 참입니다.", "True if the value is in the list at least once.", "リストにその値が1つでもあれば真です。", "列表中至少有一个该值时为真。", "Verdadero si el valor está en la lista al menos una vez."],
+    b_list_index: ["%1 에서 %2 은(는) 몇 번째?", "position of %2 in %1", "%1 で %2 は何番目?", "%2 在 %1 中是第几项?", "posición de %2 en %1"],
+    tt_list_index: ["처음 나오는 자리의 번호(1부터)입니다. 없으면 0.", "Position (from 1) of the first match, or 0 if it is not there.", "最初に出てくる場所の番号(1から)です。なければ0。", "第一次出现的位置编号(从 1 开始),没有则为 0。", "Posición (desde 1) de la primera coincidencia, o 0 si no está."],
+    b_list_stat: ["%1 의 %2", "%2 of %1", "%1 の %2", "%1 的 %2", "%2 de %1"],
+    tt_list_stat: ["숫자 항목만 계산합니다. 리스트가 비어 있으면 0입니다.", "Uses number items only. 0 if the list is empty.", "数の項目だけで計算します。リストが空なら0です。", "只计算数字项目。列表为空时为 0。", "Solo usa los elementos numéricos. 0 si la lista está vacía."],
+    b_list_foreach: ["%2 의 각 %1 마다 %3 %4", "for each %1 in %2 %3 %4", "%2 の各 %1 について %3 %4", "对 %2 中的每个 %1 %3 %4", "para cada %1 de %2 %3 %4"],
+    tt_list_foreach: ["리스트의 항목을 처음부터 하나씩 꺼내 변수에 넣고 안쪽 블록을 실행합니다.", "Takes the items one by one from the start, puts each in the variable and runs the blocks inside.", "リストの項目を最初から1つずつ取り出して変数に入れ、中のブロックを実行します。", "从头依次取出列表项目放入变量,并执行里面的积木。", "Toma los elementos uno a uno desde el principio, los guarda en la variable y ejecuta los bloques de dentro."],
+    o_liststat_0: ["합", "sum", "合計", "总和", "suma"],
+    o_liststat_1: ["평균", "average", "平均", "平均值", "media"],
+    o_liststat_2: ["최댓값", "maximum", "最大値", "最大值", "máximo"],
+    o_liststat_3: ["최솟값", "minimum", "最小値", "最小值", "mínimo"],
     funcs: ['사용할 수 있는 함수', 'Available functions', '使える関数', '可用函数', 'Funciones disponibles']
   };
 

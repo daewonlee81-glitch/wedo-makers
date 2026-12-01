@@ -126,6 +126,13 @@
           B('math_round', { NUM: n(3.1) }), B('math_modulo', { DIVIDEND: n(10), DIVISOR: n(3) }), B('math_single', { NUM: n(9) }),
           B('text'), B('text_join')] },
         { kind: 'category', name: t('cat_var'), colour: C.variable, custom: 'WEDO_VARIABLE' },
+        { kind: 'category', name: t('cat_list'), colour: C.list, contents: [
+          B('wedo_list_clear'), B('wedo_list_setall', { TEXT: { shadow: { type: 'text', fields: { TEXT: '1, 2, 3' } } } }),
+          B('wedo_list_add', { X: n(10) }), B('wedo_list_insert', { I: n(1), X: n(10) }), B('wedo_list_set', { I: n(1), X: n(10) }),
+          B('wedo_list_delete', { I: n(1) }), B('wedo_list_add', { X: { block: { type: 'wedo_distance' } } }),
+          { kind: 'sep', gap: 24 },
+          B('wedo_list_get', { I: n(1) }), B('wedo_list_length'), B('wedo_list_contains', { X: n(10) }), B('wedo_list_index', { X: n(10) }),
+          B('wedo_list_stat'), B('wedo_list_foreach')] },
         { kind: 'category', name: t('cat_out'), colour: C.out, contents: [
           B('wedo_print', { TEXT: { shadow: { type: 'text', fields: { TEXT: t('print_default') } } } })] }
       ]
@@ -1061,6 +1068,7 @@ is_color_seen('red') / color_x('red') / color_size('red')
     if (v === undefined || v === null) return '–';
     if (typeof v === 'number') return String(Math.round(v * 1000) / 1000);
     if (typeof v === 'boolean') return v ? 'true' : 'false';
+    if (Array.isArray(v)) { const s = v.map(fmt).join(', '); return `[${v.length}] ${s.length > 40 ? s.slice(0, 39) + '…' : s}`; }
     return String(v);
   }
   function renderVars() {
@@ -1070,7 +1078,7 @@ is_color_seen('red') / color_x('red') / color_size('red')
     if (!names.length) return;
     let vals = {};
     try { vals = rt.vars ? rt.vars() : {}; } catch (e) { vals = {}; }
-    const html = names.map((nm) => `<div class="vm-row"><span class="vm-name">${esc(nm)}</span><span class="vm-val">${esc(fmt(vals[nm]))}</span></div>`).join('');
+    const html = names.map((nm) => `<div class="vm-row"><span class="vm-name">${esc(nm)}</span><span class="vm-val${Array.isArray(vals[nm]) ? ' long' : ''}">${esc(fmt(vals[nm]))}</span></div>`).join('');
     const list = $('#vmList');
     if (list.innerHTML !== html) list.innerHTML = html;
   }

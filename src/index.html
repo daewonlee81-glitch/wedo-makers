@@ -72,7 +72,8 @@ body.resizing{user-select:none}body.resizing iframe,body.resizing #blockArea{poi
 #vmList{padding:6px 8px;max-height:40vh;overflow:auto}
 .vm-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 4px;border-bottom:1px dashed #f3e2d4}
 .vm-row:last-child{border-bottom:0}
-.vm-name{font-weight:700;color:#7a3a00;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vm-name{flex:0 0 auto;max-width:50%;font-weight:700;color:#7a3a00;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vm-val.long{font-size:13px;text-align:left}
 .vm-val{font:700 18px/1.2 "JetBrains Mono",ui-monospace,monospace;color:#1d2433;background:#fff2e8;border-radius:7px;padding:2px 9px;min-width:44px;text-align:right}
 /* AI 카메라 창 */
 .camwin{position:absolute;right:66px;bottom:14px;z-index:40;max-width:calc(100% - 180px);background:#0f1624;color:#e6edf7;border-radius:14px;box-shadow:0 10px 28px rgba(10,20,40,.35);overflow:hidden;display:flex;flex-direction:column}

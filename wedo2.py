@@ -41,6 +41,9 @@ __all__ = [
     "is_color_seen", "color_x", "color_y", "color_size",
     # AI 학습
     "load_learning", "learn_color", "is_learned", "learned_name", "learned_confidence",
+    # 리스트
+    "list_add", "list_insert", "list_replace", "list_delete", "list_item", "list_length", "list_contains",
+    "list_index", "list_sum", "list_average", "list_max", "list_min", "list_items", "list_from_text",
 ]
 
 # ---------------------------------------------------------------- 상수
@@ -288,6 +291,114 @@ def is_tilted(direction=ANY):
 
 def is_button_pressed():
     return bool(_hub.button)
+
+
+# ---------------------------------------------------------------- 리스트 (번호는 1부터 · 없는 번호는 0 / 무시)
+def _lst(l):
+    return l if isinstance(l, list) else []
+
+
+def _num(i):
+    try:
+        return int(float(i))
+    except (TypeError, ValueError):
+        return 0
+
+
+def list_add(l, x):
+    l = _lst(l)
+    l.append(x)
+    return l
+
+
+def list_insert(l, i, x):
+    l = _lst(l)
+    l.insert(max(0, min(len(l), _num(i) - 1)), x)
+    return l
+
+
+def list_replace(l, i, x):
+    l = _lst(l)
+    i = _num(i)
+    if 1 <= i <= len(l):
+        l[i - 1] = x
+    return l
+
+
+def list_delete(l, i):
+    l = _lst(l)
+    i = _num(i)
+    if 1 <= i <= len(l):
+        del l[i - 1]
+    return l
+
+
+def list_item(l, i):
+    l = _lst(l)
+    i = _num(i)
+    return l[i - 1] if 1 <= i <= len(l) else 0
+
+
+def list_length(l):
+    return len(_lst(l))
+
+
+def _same(a, b):
+    return a == b or (type(a) != type(b) and str(a) == str(b))
+
+
+def list_contains(l, x):
+    return any(_same(y, x) for y in _lst(l))
+
+
+def list_index(l, x):
+    for k, y in enumerate(_lst(l)):
+        if _same(y, x):
+            return k + 1
+    return 0
+
+
+def _nums(l):
+    return [y for y in _lst(l) if isinstance(y, (int, float)) and not isinstance(y, bool)]
+
+
+def list_sum(l):
+    return sum(_nums(l))
+
+
+def list_average(l):
+    a = _nums(l)
+    return sum(a) / len(a) if a else 0
+
+
+def list_max(l):
+    a = _nums(l)
+    return max(a) if a else 0
+
+
+def list_min(l):
+    a = _nums(l)
+    return min(a) if a else 0
+
+
+def list_items(l):
+    return list(_lst(l))
+
+
+def list_from_text(s):
+    out = []
+    for w in str(s).split(','):
+        w = w.strip()
+        if not w:
+            continue
+        try:
+            out.append(int(w))
+        except ValueError:
+            try:
+                out.append(float(w))
+            except ValueError:
+                out.append(w)
+    return out
 
 
 # ---------------------------------------------------------------- PC 키보드

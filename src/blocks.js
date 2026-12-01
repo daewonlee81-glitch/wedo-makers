@@ -6,7 +6,7 @@
   // 글씨가 잘 보이도록: 흰 글씨 블록은 대비 4.5:1 이상, 밝은 블록(이벤트·제어)은 진한 글씨
   const C = {
     event: '#f2b705', motor: '#1f6fd1', light: '#7a4cc8', sound: '#b03aa8',
-    sensor: '#0b7fa3', control: '#f08c00', op: '#2b8a3e', variable: '#c8510d', out: '#56657a', cam: '#0f766e', learn: '#6d28d9'
+    sensor: '#0b7fa3', control: '#f08c00', op: '#2b8a3e', variable: '#c8510d', list: '#b3361b', out: '#56657a', cam: '#0f766e', learn: '#6d28d9'
   };
   window.WEDO_COLORS = C;
 
@@ -132,6 +132,26 @@
       { type: 'wedo_cam_learned_name', message0: t('b_cam_learned_name'), output: 'String', colour: C.learn, tooltip: t('tt_learned') },
       { type: 'wedo_cam_learned_conf', message0: t('b_cam_learned_conf'), args0: [{ type: 'field_dyn', name: 'CLS', source: 'classes' }], output: 'Number', colour: C.learn, tooltip: t('tt_conf') }
     ]);
+
+    // 리스트 (Robomakers_APP 와 같은 블록 · 번호는 1부터)
+    const LV = () => ({ type: 'field_variable', name: 'VAR', variable: t('list_name') });
+    const VAL = (name) => ({ type: 'input_value', name });
+    const L = (type, args, o) => Object.assign({ type, message0: t('b_' + type.slice(5)), args0: args, colour: C.list, tooltip: t('tt_' + type.slice(5)) }, o);
+    const STATS = ['0', '1', '2', '3'].map((k) => [t('o_liststat_' + k), k]);
+    Blockly.common.defineBlocksWithJsonArray([
+      st(L('wedo_list_clear', [LV()])),
+      st(L('wedo_list_setall', [LV(), VAL('TEXT')])),
+      st(L('wedo_list_add', [VAL('X'), LV()])),
+      st(L('wedo_list_insert', [LV(), NUM('I'), VAL('X')], { inputsInline: true })),
+      st(L('wedo_list_set', [LV(), NUM('I'), VAL('X')], { inputsInline: true })),
+      st(L('wedo_list_delete', [LV(), NUM('I')], { inputsInline: true })),
+      L('wedo_list_get', [LV(), NUM('I')], { output: null, inputsInline: true }),
+      L('wedo_list_length', [LV()], { output: 'Number' }),
+      L('wedo_list_contains', [LV(), VAL('X')], { output: 'Boolean', inputsInline: true }),
+      L('wedo_list_index', [LV(), VAL('X')], { output: 'Number', inputsInline: true }),
+      L('wedo_list_stat', [LV(), DD('K', STATS)], { output: 'Number' }),
+      st(L('wedo_list_foreach', [{ type: 'field_variable', name: 'ITEM', variable: t('list_item') }, LV(), { type: 'input_dummy' }, { type: 'input_statement', name: 'DO' }])),
+    ]);
     HATS.forEach((type) => {
       const def = Blockly.Blocks[type];
       const init = def.init;
@@ -235,6 +255,42 @@
   J.wedo_stop = () => 'W.stopAll();\nreturn;\n';
   J.wedo_print = (b, G) => `W.print(${v(G, JO.NONE, b, 'TEXT', "''")});\n`;
 
+  // 리스트: 실행 도우미 (Python 의 list_… 함수와 같은 규칙 · 번호는 1부터, 없는 번호는 0 / 무시)
+  const WL = window.WEDO_L = {
+    of: (l) => (Array.isArray(l) ? l : []),
+    get(l, i) { l = WL.of(l); i = Math.trunc(Number(i)); return i >= 1 && i <= l.length ? l[i - 1] : 0; },
+    add(l, x) { l = WL.of(l); l.push(x); return l; },
+    set(l, i, x) { l = WL.of(l); i = Math.trunc(Number(i)); if (i >= 1 && i <= l.length) l[i - 1] = x; return l; },
+    ins(l, i, x) { l = WL.of(l); i = Math.trunc(Number(i)); l.splice(Math.max(0, Math.min(l.length, i - 1)), 0, x); return l; },
+    del(l, i) { l = WL.of(l); i = Math.trunc(Number(i)); if (i >= 1 && i <= l.length) l.splice(i - 1, 1); return l; },
+    has: (l, x) => WL.of(l).some((y) => y === x || (typeof y !== typeof x && String(y) === String(x))),
+    pos(l, x) { const a = WL.of(l); for (let k = 0; k < a.length; k++) if (a[k] === x || (typeof a[k] !== typeof x && String(a[k]) === String(x))) return k + 1; return 0; },
+    stat(l, k) {
+      const a = WL.of(l).filter((y) => typeof y === 'number' && isFinite(y));
+      if (!a.length) return 0;
+      const s = a.reduce((p, y) => p + y, 0);
+      return [s, s / a.length, Math.max(...a), Math.min(...a)][k];
+    },
+    parse: (s) => String(s).split(',').map((w) => w.trim()).filter((w) => w !== '').map((w) => (/^-?\d+(\.\d+)?$/.test(w) ? Number(w) : w)),
+  };
+  const jvar = (b, G, f = 'VAR') => G.getVariableName(b.getFieldValue(f));
+  const lit = (b) => { const tb = b.getInputTargetBlock('TEXT'); return tb && tb.type === 'text' ? WL.parse(tb.getFieldValue('TEXT')) : null; };
+  J.wedo_list_clear = (b, G) => `${jvar(b, G)} = [];\n`;
+  J.wedo_list_setall = (b, G) => { const l = lit(b); return `${jvar(b, G)} = ${l ? JSON.stringify(l) : `WEDO_L.parse(${v(G, JO.NONE, b, 'TEXT', "''")})`};\n`; };
+  J.wedo_list_add = (b, G) => { const n = jvar(b, G); return `${n} = WEDO_L.add(${n}, ${v(G, JO.NONE, b, 'X', '0')});\n`; };
+  J.wedo_list_insert = (b, G) => { const n = jvar(b, G); return `${n} = WEDO_L.ins(${n}, ${v(G, JO.NONE, b, 'I', '1')}, ${v(G, JO.NONE, b, 'X', '0')});\n`; };
+  J.wedo_list_set = (b, G) => { const n = jvar(b, G); return `${n} = WEDO_L.set(${n}, ${v(G, JO.NONE, b, 'I', '1')}, ${v(G, JO.NONE, b, 'X', '0')});\n`; };
+  J.wedo_list_delete = (b, G) => { const n = jvar(b, G); return `${n} = WEDO_L.del(${n}, ${v(G, JO.NONE, b, 'I', '1')});\n`; };
+  J.wedo_list_get = (b, G) => [`WEDO_L.get(${jvar(b, G)}, ${v(G, JO.NONE, b, 'I', '1')})`, F];
+  J.wedo_list_length = (b, G) => [`WEDO_L.of(${jvar(b, G)}).length`, JO.MEMBER];
+  J.wedo_list_contains = (b, G) => [`WEDO_L.has(${jvar(b, G)}, ${v(G, JO.NONE, b, 'X', '0')})`, F];
+  J.wedo_list_index = (b, G) => [`WEDO_L.pos(${jvar(b, G)}, ${v(G, JO.NONE, b, 'X', '0')})`, F];
+  J.wedo_list_stat = (b, G) => [`WEDO_L.stat(${jvar(b, G)}, ${Number(b.getFieldValue('K'))})`, F];
+  J.wedo_list_foreach = (b, G) => {
+    const body = G.addLoopTrap(G.statementToCode(b, 'DO'), b);
+    return `for (${jvar(b, G, 'ITEM')} of [...WEDO_L.of(${jvar(b, G)})]) {\n${body}}\n`;
+  };
+
   /* ======================= Python (보기/내보내기용) ======================= */
   PY.INDENT = '    ';
   const P = PY.forBlock;
@@ -242,6 +298,7 @@
     'motor_direction,motor_reverse,light_color,light_rgb,light_off,play_tone,stop_sound,distance,is_tilted,' +
     'tilt_angle,is_button_pressed,timer,reset_timer,wait,wait_until,stop_all,ALL,UP,DOWN,LEFT,RIGHT,ANY,' +
     'CLOCKWISE,COUNTERCLOCKWISE,BOTH,is_person_seen,is_arm_up,body_x,body_y,elbow_angle,shoulder_tilt,is_hand_seen,is_gesture,finger_count,hand_x,hand_y,' +
+    'list_add,list_insert,list_replace,list_delete,list_item,list_length,list_contains,list_index,list_sum,list_average,list_max,list_min,list_items,list_from_text,' +
     'is_object_seen,object_x,object_y,object_count,is_color_seen,color_x,color_y,color_size,is_learned,learned_name,learned_confidence,load_learning,learn_color,' + COLOR_KEYS.join(','));
   let hatSeq = 0;
   const pyGlobals = (b, G) => {
@@ -316,6 +373,22 @@
   P.wedo_forever = (b, G) => `while True:\n${G.statementToCode(b, 'DO') || G.INDENT + 'pass\n'}`;
   P.wedo_stop = () => 'stop_all()\n';
   P.wedo_print = (b, G) => `print(${v(G, PO.NONE, b, 'TEXT', "''")})\n`;
+
+  // 리스트 (wedo2.py 의 list_… 함수 · 번호는 1부터)
+  const pvar = (b, G, f = 'VAR') => G.getVariableName(b.getFieldValue(f));
+  const pyLit = (x) => (typeof x === 'number' ? String(x) : pyStr(x));
+  P.wedo_list_clear = (b, G) => `${pvar(b, G)} = []\n`;
+  P.wedo_list_setall = (b, G) => { const l = lit(b); return `${pvar(b, G)} = ${l ? `[${l.map(pyLit).join(', ')}]` : `list_from_text(${v(G, PO.NONE, b, 'TEXT', "''")})`}\n`; };
+  P.wedo_list_add = (b, G) => { const n = pvar(b, G); return `${n} = list_add(${n}, ${v(G, PO.NONE, b, 'X', '0')})\n`; };
+  P.wedo_list_insert = (b, G) => { const n = pvar(b, G); return `${n} = list_insert(${n}, ${v(G, PO.NONE, b, 'I', '1')}, ${v(G, PO.NONE, b, 'X', '0')})\n`; };
+  P.wedo_list_set = (b, G) => { const n = pvar(b, G); return `${n} = list_replace(${n}, ${v(G, PO.NONE, b, 'I', '1')}, ${v(G, PO.NONE, b, 'X', '0')})\n`; };
+  P.wedo_list_delete = (b, G) => { const n = pvar(b, G); return `${n} = list_delete(${n}, ${v(G, PO.NONE, b, 'I', '1')})\n`; };
+  P.wedo_list_get = (b, G) => [`list_item(${pvar(b, G)}, ${v(G, PO.NONE, b, 'I', '1')})`, PF];
+  P.wedo_list_length = (b, G) => [`list_length(${pvar(b, G)})`, PF];
+  P.wedo_list_contains = (b, G) => [`list_contains(${pvar(b, G)}, ${v(G, PO.NONE, b, 'X', '0')})`, PF];
+  P.wedo_list_index = (b, G) => [`list_index(${pvar(b, G)}, ${v(G, PO.NONE, b, 'X', '0')})`, PF];
+  P.wedo_list_stat = (b, G) => [`${['list_sum', 'list_average', 'list_max', 'list_min'][Number(b.getFieldValue('K'))] || 'list_sum'}(${pvar(b, G)})`, PF];
+  P.wedo_list_foreach = (b, G) => `for ${pvar(b, G, 'ITEM')} in list_items(${pvar(b, G)}):\n${G.statementToCode(b, 'DO') || G.INDENT + 'pass\n'}`;
 
   window.WEDO_GEN = {
     resetSeq() { hatSeq = 0; },
