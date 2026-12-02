@@ -485,6 +485,7 @@ input[type=range]{width:100%;accent-color:var(--blue)}
       <div class="learn-tabs">
         <button data-ltab="obj" class="on" data-i18n="learn_tab_obj">사물 학습</button>
         <button data-ltab="color" data-i18n="learn_tab_color">색 학습</button>
+        <button data-ltab="pose" data-i18n="learn_tab_pose">자세 학습</button>
         <button data-ltab="guide" data-i18n="learn_tab_guide">학습 방법 안내</button>
       </div>
       <span class="spacer"></span>
@@ -511,6 +512,16 @@ input[type=range]{width:100%;accent-color:var(--blue)}
             <input type="file" id="learnFile" accept=".json" hidden>
           </div>
           <p class="muted" data-i18n="learn_saved_note"></p>
+        </div>
+        <div class="lpane" id="lp-pose">
+          <p class="muted" data-i18n="learn_pose_help"></p>
+          <div id="poseList"></div>
+          <button class="btn" id="addPose" data-i18n="learn_add_pose">＋ 자세 추가</button>
+          <div class="train-row"><span id="poseInfo" class="muted"></span></div>
+          <div class="learn-io">
+            <button class="btn" data-io="export" data-i18n="learn_export">Python용 학습 파일 저장</button>
+            <button class="btn" data-io="import" data-i18n="learn_import">학습 파일 불러오기</button>
+          </div>
         </div>
         <div class="lpane" id="lp-color">
           <p class="muted" data-i18n="learn_color_center"></p>

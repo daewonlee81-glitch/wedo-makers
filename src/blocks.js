@@ -27,13 +27,14 @@
     wedo_cam_hand_seen: 'hand', wedo_cam_gesture: 'hand', wedo_cam_fingers: 'hand', wedo_cam_hand_pos: 'hand',
     wedo_cam_object_seen: 'object', wedo_cam_object_pos: 'object', wedo_cam_object_count: 'object',
     wedo_cam_color_seen: 'color', wedo_cam_color_pos: 'color',
-    wedo_cam_learned_is: 'learn', wedo_cam_learned_name: 'learn', wedo_cam_learned_conf: 'learn'
+    wedo_cam_learned_is: 'learn', wedo_cam_learned_name: 'learn', wedo_cam_learned_conf: 'learn',
+    wedo_cam_pose_is: 'posel', wedo_cam_pose_name: 'posel', wedo_cam_pose_conf: 'posel'
   };
   window.WEDO_CAM = { CAM_MODE, OBJECTS, GESTURES };
   window.WEDO_HATS = HATS;
 
   // 학생이 학습시킨 클래스·색이 목록에 바로 나타나는 드롭다운
-  window.WEDO_LEARN = window.WEDO_LEARN || { classes: () => [], colors: () => [], className: (id) => id, colorName: (id) => id };
+  window.WEDO_LEARN = window.WEDO_LEARN || { classes: () => [], colors: () => [], poses: () => [], className: (id) => id, colorName: (id) => id, poseName: (id) => id };
   class FieldDyn extends Blockly.FieldDropdown {
     static fromJson(o) { return new FieldDyn(DYN[o.source]); }
     doClassValidation_(v) { return v; } // 학습 데이터가 나중에 불러와져도 값을 지키도록
@@ -43,6 +44,12 @@
       const list = window.WEDO_LEARN.classes().map((c) => [c.name, c.id]);
       const cur = this && this.getValue && this.getValue();
       if (cur && !list.some((x) => x[1] === cur)) list.push([window.WEDO_LEARN.className(cur) || '?', cur]);
+      return list.length ? list : [[t('learn_none'), '']];
+    },
+    poses: function () {
+      const list = window.WEDO_LEARN.poses().map((c) => [c.name, c.id]);
+      const cur = this && this.getValue && this.getValue();
+      if (cur && !list.some((x) => x[1] === cur)) list.push([window.WEDO_LEARN.poseName(cur) || '?', cur]);
       return list.length ? list : [[t('learn_none'), '']];
     },
     colors: function () {
@@ -130,7 +137,11 @@
       // 학습한 사물
       { type: 'wedo_cam_learned_is', message0: t('b_cam_learned_is'), args0: [{ type: 'field_dyn', name: 'CLS', source: 'classes' }], output: 'Boolean', colour: C.learn, tooltip: t('tt_learned') },
       { type: 'wedo_cam_learned_name', message0: t('b_cam_learned_name'), output: 'String', colour: C.learn, tooltip: t('tt_learned') },
-      { type: 'wedo_cam_learned_conf', message0: t('b_cam_learned_conf'), args0: [{ type: 'field_dyn', name: 'CLS', source: 'classes' }], output: 'Number', colour: C.learn, tooltip: t('tt_conf') }
+      { type: 'wedo_cam_learned_conf', message0: t('b_cam_learned_conf'), args0: [{ type: 'field_dyn', name: 'CLS', source: 'classes' }], output: 'Number', colour: C.learn, tooltip: t('tt_conf') },
+      // 학습한 자세
+      { type: 'wedo_cam_pose_is', message0: t('b_cam_pose_is'), args0: [{ type: 'field_dyn', name: 'POSE', source: 'poses' }], output: 'Boolean', colour: C.learn, tooltip: t('tt_pose') },
+      { type: 'wedo_cam_pose_name', message0: t('b_cam_pose_name'), output: 'String', colour: C.learn, tooltip: t('tt_pose') },
+      { type: 'wedo_cam_pose_conf', message0: t('b_cam_pose_conf'), args0: [{ type: 'field_dyn', name: 'POSE', source: 'poses' }], output: 'Number', colour: C.learn, tooltip: t('tt_conf') }
     ]);
 
     // 리스트 (Robomakers_APP 와 같은 블록 · 번호는 1부터)
@@ -230,6 +241,9 @@
   J.wedo_cam_learned_is = (b) => [`W.cam.learnedIs(${q(b.getFieldValue('CLS'))})`, F];
   J.wedo_cam_learned_name = () => ['W.cam.learnedName()', F];
   J.wedo_cam_learned_conf = (b) => [`W.cam.learnedConf(${q(b.getFieldValue('CLS'))})`, F];
+  J.wedo_cam_pose_is = (b) => [`W.cam.poseIs(${q(b.getFieldValue('POSE'))})`, F];
+  J.wedo_cam_pose_name = () => ['W.cam.poseName()', F];
+  J.wedo_cam_pose_conf = (b) => [`W.cam.poseConf(${q(b.getFieldValue('POSE'))})`, F];
   J.wedo_motor_on_for = (b, G) => `await W.motorOnFor(${b.getFieldValue('PORT')}, ${v(G, JO.NONE, b, 'SECS', '1')});\n`;
   J.wedo_motor_on = (b) => `await W.motorOn(${b.getFieldValue('PORT')});\n`;
   J.wedo_motor_off = (b) => `await W.motorOff(${b.getFieldValue('PORT')});\n`;
@@ -299,7 +313,7 @@
     'tilt_angle,is_button_pressed,timer,reset_timer,wait,wait_until,stop_all,ALL,UP,DOWN,LEFT,RIGHT,ANY,' +
     'CLOCKWISE,COUNTERCLOCKWISE,BOTH,is_person_seen,is_arm_up,body_x,body_y,elbow_angle,shoulder_tilt,is_hand_seen,is_gesture,finger_count,hand_x,hand_y,' +
     'list_add,list_insert,list_replace,list_delete,list_item,list_length,list_contains,list_index,list_sum,list_average,list_max,list_min,list_items,list_from_text,' +
-    'is_object_seen,object_x,object_y,object_count,is_color_seen,color_x,color_y,color_size,is_learned,learned_name,learned_confidence,load_learning,learn_color,' + COLOR_KEYS.join(','));
+    'is_object_seen,object_x,object_y,object_count,is_color_seen,color_x,color_y,color_size,is_learned,learned_name,learned_confidence,load_learning,learn_color,is_pose,pose_name,pose_confidence,' + COLOR_KEYS.join(','));
   let hatSeq = 0;
   const pyGlobals = (b, G) => {
     const names = b.workspace.getAllVariables().map((x) => G.nameDB_.getName(x.getId(), Blockly.Names.NameType.VARIABLE));
@@ -348,6 +362,9 @@
   P.wedo_cam_learned_is = (b) => [`is_learned(${pyStr(window.WEDO_LEARN.className(b.getFieldValue('CLS')))})`, PF];
   P.wedo_cam_learned_name = () => ['learned_name()', PF];
   P.wedo_cam_learned_conf = (b) => [`learned_confidence(${pyStr(window.WEDO_LEARN.className(b.getFieldValue('CLS')))})`, PF];
+  P.wedo_cam_pose_is = (b) => [`is_pose(${pyStr(window.WEDO_LEARN.poseName(b.getFieldValue('POSE')))})`, PF];
+  P.wedo_cam_pose_name = () => ['pose_name()', PF];
+  P.wedo_cam_pose_conf = (b) => [`pose_confidence(${pyStr(window.WEDO_LEARN.poseName(b.getFieldValue('POSE')))})`, PF];
   const pp = (p) => (p === '0' ? 'ALL' : p);
   P.wedo_motor_on_for = (b, G) => `motor_on_for(${pp(b.getFieldValue('PORT'))}, ${v(G, PO.NONE, b, 'SECS', '1')})\n`;
   P.wedo_motor_on = (b) => `motor_on(${pp(b.getFieldValue('PORT'))})\n`;

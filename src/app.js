@@ -113,6 +113,10 @@
           { kind: 'button', text: t('learn_btn'), callbackkey: 'WEDO_LEARN' },
           B('wedo_cam_learned_is'), B('wedo_cam_learned_name'), B('wedo_cam_learned_conf'),
           B('wedo_when_cond', { COND: { block: { type: 'wedo_cam_learned_is' } } }),
+          { kind: 'label', text: '🤸 ' + t('cam_m_posel') },
+          { kind: 'button', text: t('learn_pose_btn'), callbackkey: 'WEDO_LEARN_POSE' },
+          B('wedo_cam_pose_is'), B('wedo_cam_pose_name'), B('wedo_cam_pose_conf'),
+          B('wedo_when_cond', { COND: { block: { type: 'wedo_cam_pose_is' } } }),
           { kind: 'sep', gap: 20 },
           B('wedo_motor_power', { POWER: { block: { type: 'wedo_cam_hand_pos', fields: { AXIS: 'y' } } } }, { fields: { PORT: '1' } }),
           B('wedo_when_cond', { COND: { block: { type: 'wedo_cam_gesture', fields: { G: 'Closed_Fist' } } } })] },
@@ -189,6 +193,7 @@
     initMultiselect();
     // 변수 분류: 숫자를 바로 넣을 수 있게
     ws.registerButtonCallback('WEDO_LEARN', () => { ensureDefaultClasses(); openLearn('obj'); });
+    ws.registerButtonCallback('WEDO_LEARN_POSE', () => { ensureDefaultPoses(); openLearn('pose'); });
     ws.registerButtonCallback('WEDO_CREATE_VAR', (btn) => Blockly.Variables.createVariableButtonHandler(btn.getTargetWorkspace(), null, ''));
     ws.registerToolboxCategoryCallback('WEDO_VARIABLE', (w) => {
       const items = [{ kind: 'button', text: t('var_create'), callbackkey: 'WEDO_CREATE_VAR' }];
@@ -344,9 +349,10 @@
     // 학습한 사물·색을 쓰면 Python 에서도 같은 학습 내용을 불러온다
     const used = ws.getAllBlocks(false).filter((b) => b.isEnabled());
     const usesLearned = used.some((b) => /^wedo_cam_learned_/.test(b.type));
+    const usesPose = used.some((b) => /^wedo_cam_pose_/.test(b.type));
     const colorIds = new Set(used.map((b) => (b.getField('COLOR') && b.type.startsWith('wedo_cam_color') ? b.getFieldValue('COLOR') : '')).filter((v) => v.startsWith('u:')));
     const extra = [];
-    if (usesLearned && cam.classes.length) extra.push(`load_learning('${learnFileName()}')`);
+    if ((usesLearned && cam.classes.length) || (usesPose && cam.poseClasses.length)) extra.push(`load_learning('${learnFileName()}')`);
     cam.learnedColors.filter((c) => colorIds.has('u:' + c.id)).forEach((c) => {
       extra.push(`learn_color(${JSON.stringify(c.name)}, hue=${c.h}, hue_range=${c.hr}, min_s=${c.smin}, min_v=${c.vmin})`);
     });
@@ -420,8 +426,8 @@ is_color_seen('red') / color_x('red') / color_size('red')
       `Bluetooth: ${'bluetooth' in navigator ? 'yes' : 'no'} · secure: ${window.isSecureContext}`,
       `Hub: ${hub.connected ? hub.state.name + ' · ports ' + JSON.stringify(hub.state.ports) + ' · battery ' + hub.state.battery : 'not connected'}`,
       `Page: ${location.href.split('#')[0]}`,
-      `Learning: ${cam.classes.map((c) => c.name + '=' + c.samples.length).join(', ') || '-'} · colors ${cam.learnedColors.length} · trained ${!!cam.model}`,
-      `Camera: ${cam.on ? 'on' : 'off'} · ${['pose', 'hand', 'object', 'color', 'learn'].map((m) => m + '=' + cam.status(m) + (cam.errors[m] ? '(' + cam.errors[m] + ')' : '')).join(' ')}`,
+      `Learning: ${cam.classes.map((c) => c.name + '=' + c.samples.length).join(', ') || '-'} · colors ${cam.learnedColors.length} · trained ${!!cam.model} · poses ${cam.poseClasses.map((c) => c.name + '=' + c.samples.length).join(', ') || '-'}`,
+      `Camera: ${cam.on ? 'on' : 'off'} · ${['pose', 'hand', 'object', 'color', 'learn', 'posel'].map((m) => m + '=' + cam.status(m) + (cam.errors[m] ? '(' + cam.errors[m] + ')' : '')).join(' ')}`,
       '', '--- console ---', ...lines
     ].join('\n');
   }
@@ -524,6 +530,7 @@ is_color_seen('red') / color_x('red') / color_size('red')
       if (!cam.model && cam.canTrain()) cam.train();
       if (!cam.model) log(t('learn_need'), 'warn');
     }
+    if (modes.includes('posel') && !cam.poseReady()) log(t('learn_pose_need'), 'warn');
     const failed = modes.filter((m) => cam.errors[m]);
     if (failed.length) { failed.forEach((m) => log(`${t('cam_err_model')} — ${t('cam_m_' + m)}: ${cam.errors[m]}`, 'err')); return false; }
     if (todo.length) log(t('cam_ready_log'), 'sys');
@@ -686,7 +693,7 @@ is_color_seen('red') / color_x('red') / color_size('red')
       cb.parentElement.dataset.st = st;
       cb.parentElement.title = st === 'error' ? cam.errors[m] : '';
     });
-    const busy = ['pose', 'hand', 'object', 'learn'].some((m) => cam.status(m) === 'loading');
+    const busy = ['pose', 'hand', 'object', 'learn', 'posel'].some((m) => cam.status(m) === 'loading');
     $('#camStatus').textContent = !cam.on ? t('cam_off') : busy ? t('cam_loading') : `${cam.fps} fps`;
   }
   function renderCamRead() {
@@ -697,6 +704,7 @@ is_color_seen('red') / color_x('red') / color_size('red')
     if (cam.want.object) { const names = [...new Set(cam.objects.map((o) => window.CAM_LABEL(o.name)))]; out.push(`<span><b>${t('cam_m_object')}</b> ${names.length ? esc(names.join(', ')) : '–'}</span>`); }
     if (cam.want.color || cam.learnedColors.length) { const cs = Object.keys(cam.colors).filter((k) => cam.colors[k].seen).map((k) => (k.startsWith('u:') ? '★ ' + window.WEDO_LEARN.colorName(k) : t('cc_' + k))); out.push(`<span><b>${t('cam_m_color')}</b> ${cs.length ? esc(cs.join(', ')) : '–'}</span>`); }
     if (cam.want.learn && cam.model) { const nm = cam.learnedName(); out.push(`<span><b>🧠</b> ${nm ? esc(nm) + ' ' + cam.pred.conf + '%' : '–'}</span>`); }
+    if (cam.want.posel && cam.poseReady()) { const nm = cam.poseName(); out.push(`<span><b>🤸</b> ${nm ? esc(nm) + ' ' + cam.posePred.conf + '%' : '–'}</span>`); }
     const html = out.join('');
     if ($('#camRead').innerHTML !== html) $('#camRead').innerHTML = html;
   }
@@ -708,7 +716,9 @@ is_color_seen('red') / color_x('red') / color_size('red')
   window.WEDO_LEARN = {
     classes: () => cam.classes,
     colors: () => cam.learnedColors,
+    poses: () => cam.poseClasses,
     className: (id) => { const c = cam.classes.find((q) => q.id === id); return c ? c.name : ''; },
+    poseName: (id) => { const c = cam.poseClasses.find((q) => q.id === id); return c ? c.name : ''; },
     colorName: (id) => { const c = cam.learnedColors.find((q) => 'u:' + q.id === id); return c ? c.name : ''; }
   };
   const learnBg = $('#learnBg'), learnEl = learnBg.querySelector('.learn');
@@ -718,7 +728,7 @@ is_color_seen('red') / color_x('red') / color_size('red')
     learnBg.hidden = false;
     setLTab(tab || ltab);
     renderLearn();
-    if (cam.on) cam.enable('learn', true);
+    if (cam.on) cam.enable(ltab === 'pose' ? 'posel' : 'learn', true);
     const draw = () => {
       if (learnBg.hidden) return;
       const src = $('#camCanvas');
@@ -737,6 +747,9 @@ is_color_seen('red') / color_x('red') / color_size('red')
     learnEl.classList.toggle('color-tab', tab === 'color');
     if (tab === 'guide') $('#lp-guide').innerHTML = t('guide_html');
     if (tab === 'color' && cam.on) cam.enable('color', true);
+    if (tab === 'pose' && cam.on) cam.enable('posel', true);
+    if (tab === 'pose') ensureDefaultPoses();
+    renderLearn();
   }
   learnBg.querySelectorAll('[data-ltab]').forEach((b) => (b.onclick = () => setLTab(b.dataset.ltab)));
   async function camOnForLearn() {
@@ -744,7 +757,7 @@ is_color_seen('red') / color_x('red') / color_size('red')
     if (sup !== 'ok') { toast(t(sup === 'insecure' ? 'cam_insecure' : 'cam_unsupported')); return false; }
     try { await cam.start(); } catch (e) { toast(t('cam_denied')); return false; }
     showCamWin(true);
-    cam.enable('learn', true);
+    cam.enable(ltab === 'pose' ? 'posel' : 'learn', true);
     if (ltab === 'color') cam.enable('color', true);
     return true;
   }
@@ -755,6 +768,11 @@ is_color_seen('red') / color_x('red') / color_size('red')
     if (cam.classes.length) return;
     cam.addClass(t('learn_cls_default') + ' 1'); cam.addClass(t('learn_cls_default') + ' 2'); cam.addClass(t('learn_cls_bg'));
   }
+  // 기본 자세 클래스: 자세 1, 자세 2, 서 있기
+  function ensureDefaultPoses() {
+    if (cam.poseClasses.length) return;
+    cam.addPoseClass(t('learn_pose_default') + ' 1'); cam.addPoseClass(t('learn_pose_default') + ' 2'); cam.addPoseClass(t('learn_pose_stand'));
+  }
   let rec = null, lastSeq = 0;
   function startRec(id, btn) {
     stopRec();
@@ -762,7 +780,24 @@ is_color_seen('red') / color_x('red') / color_size('red')
     rec = { id, btn }; btn.classList.add('rec');
     lastSeq = cam.embSeq || 0;
   }
-  function stopRec() { if (rec) { rec.btn.classList.remove('rec'); rec = null; renderLearn(); } }
+  function stopRec() {
+    if (rec) { rec.btn.classList.remove('rec'); rec = null; renderLearn(); }
+    if (cam.poseRecId) { const b = document.querySelector('[data-phold].rec'); if (b) b.classList.remove('rec'); cam.poseRecId = null; cam._changed(); }
+  }
+  function startPoseRec(id, btn) {
+    stopRec();
+    if (!cam.on) { toast(t('learn_cam_needed')); return; }
+    if (!cam.isReady('posel')) { toast(t('cam_loading')); return; }
+    btn.classList.add('rec');
+    cam.poseRecId = id;
+  }
+  // 모으는 동안 개수만 바꿈 (목록 전체를 다시 그리면 누르고 있는 버튼이 사라짐)
+  cam.addEventListener('learning', (e) => {
+    if (e.detail !== 'samples' || !cam.poseRecId) return;
+    const c = cam.poseClasses.find((q) => q.id === cam.poseRecId);
+    const el = document.querySelector(`[data-pcls="${cam.poseRecId}"] .cls-count`);
+    if (c && el) el.textContent = `${c.samples.length} ${t('learn_poses')}`;
+  });
   cam.addEventListener('embed', () => {
     if (rec && cam.embSeq !== lastSeq) {
       lastSeq = cam.embSeq;
@@ -799,6 +834,21 @@ is_color_seen('red') / color_x('red') / color_size('red')
     const total = cam.classes.reduce((a, c) => a + c.samples.length, 0);
     $('#trainBtn').disabled = !cam.canTrain();
     $('#trainInfo').textContent = !cam.canTrain() ? t('learn_need') : cam.model ? `✓ ${t('learn_trained')} — ${cam.classes.filter((c) => c.samples.length >= 3).length} × ${total} ${t('learn_photos')}` : t('learn_retrain');
+    // 자세 목록
+    $('#poseList').innerHTML = cam.poseClasses.map((c) => `
+      <div class="cls" data-pcls="${c.id}">
+        <div class="cls-top"><input value="${esc(c.name)}" data-prename="${c.id}" aria-label="${t('learn_rename')}"><span class="cls-count">${c.samples.length} ${t('learn_poses')}</span></div>
+        <div class="cls-btns">
+          <button class="btn hold" data-phold="${c.id}">${t('learn_pose_hold')}</button>
+          <button class="btn small" data-pclear="${c.id}">${t('learn_pose_clear')}</button>
+          <button class="btn small ghost" data-pdel="${c.id}">${t('learn_pose_delete')}</button>
+        </div>
+      </div>`).join('');
+    $('#poseList').querySelectorAll('[data-phold]').forEach((b) => b.addEventListener('pointerdown', (e) => { e.preventDefault(); startPoseRec(b.dataset.phold, b); }));
+    $('#poseList').querySelectorAll('[data-pclear]').forEach((b) => (b.onclick = () => cam.clearPoseSamples(b.dataset.pclear)));
+    $('#poseList').querySelectorAll('[data-pdel]').forEach((b) => (b.onclick = () => Blockly.dialog.confirm(t('learn_pose_delete') + '?', (ok) => ok && cam.removePoseClass(b.dataset.pdel))));
+    $('#poseList').querySelectorAll('[data-prename]').forEach((inp) => (inp.onchange = () => { cam.renamePoseClass(inp.dataset.prename, inp.value.trim() || '?'); refreshLearnBlocks(); }));
+    $('#poseInfo').textContent = cam.poseReady() ? `✓ ${t('learn_pose_ready')}` : t('learn_pose_need');
     // 색 목록
     $('#colorList').innerHTML = cam.learnedColors.length ? cam.learnedColors.map((c) => `
       <div class="lcolor" data-col="${c.id}">
@@ -828,6 +878,15 @@ is_color_seen('red') / color_x('red') / color_size('red')
       box.innerHTML = '';
       return;
     }
+    if (ltab === 'pose') {
+      if (!cam.poseReady()) { box.innerHTML = `<p class="muted">${t('learn_pose_need')}</p>`; return; }
+      const p = cam.posePred;
+      box.innerHTML = `<b>${t('learn_result')}</b>` + cam.poseClasses.map((c) => {
+        const v = p ? (p.scores[c.id] || 0) : 0;
+        return `<div class="pbar ${p && p.top === c.id && v >= WeCam.CONF_MIN ? 'top' : ''}"><span class="nm">${esc(c.name)}</span><span class="tr"><i style="width:${v}%"></i></span><span class="pc">${v}%</span></div>`;
+      }).join('');
+      return;
+    }
     if (!cam.model) { box.innerHTML = `<p class="muted">${t('learn_test_hint')}</p>`; return; }
     const p = cam.pred;
     box.innerHTML = `<b>${t('learn_result')}</b>` + cam.classes.map((c) => {
@@ -835,7 +894,8 @@ is_color_seen('red') / color_x('red') / color_size('red')
       return `<div class="pbar ${p && p.top === c.id && v >= WeCam.CONF_MIN ? 'top' : ''}"><span class="nm">${esc(c.name)}</span><span class="tr"><i style="width:${v}%"></i></span><span class="pc">${v}%</span></div>`;
     }).join('');
   }
-  setInterval(() => { if (!learnBg.hidden && ltab === 'color') renderPredict(); }, 250);
+  setInterval(() => { if (!learnBg.hidden && (ltab === 'color' || ltab === 'pose')) renderPredict(); }, 250);
+  $('#addPose').onclick = () => { cam.addPoseClass(`${t('learn_pose_default')} ${cam.poseClasses.length + 1}`); };
   $('#addCls').onclick = () => { cam.addClass(`${t('learn_cls_default')} ${cam.classes.length + 1}`); };
   $('#trainBtn').onclick = () => { if (cam.train()) { toast(`✓ ${t('learn_trained')}`); log(`🧠 ${t('learn_trained')}: ${cam.classes.map((c) => `${c.name}(${c.samples.length})`).join(', ')}`, 'sys'); } };
   $('#takeColor').onclick = async () => {
@@ -852,6 +912,7 @@ is_color_seen('red') / color_x('red') / color_size('red')
   };
   $('#exportLearn').onclick = () => download(learnFileName(), JSON.stringify(cam.exportLearning()), 'application/json');
   $('#importLearn').onclick = () => $('#learnFile').click();
+  learnBg.querySelectorAll('[data-io]').forEach((b) => (b.onclick = () => $(b.dataset.io === 'export' ? '#exportLearn' : '#importLearn').click()));
   $('#learnFile').onchange = async (e) => {
     const f = e.target.files[0]; if (!f) return;
     try { cam.importLearning(JSON.parse(await f.text())); refreshLearnBlocks(); toast(t('opened')); } catch (err) { toast(t('open_fail')); }
@@ -860,7 +921,7 @@ is_color_seen('red') / color_x('red') / color_size('red')
   // 학습 이름이 바뀌면 블록 글씨와 Python 코드도 바로 바꾼다
   function refreshLearnBlocks() {
     if (!ws) return;
-    ws.getAllBlocks(false).forEach((b) => { ['CLS', 'COLOR'].forEach((f) => { const fld = b.getField(f); if (fld && fld instanceof Blockly.FieldDropdown) { try { fld.getOptions(false); fld.forceRerender(); } catch (e) {} } }); });
+    ws.getAllBlocks(false).forEach((b) => { ['CLS', 'COLOR', 'POSE'].forEach((f) => { const fld = b.getField(f); if (fld && fld instanceof Blockly.FieldDropdown) { try { fld.getOptions(false); fld.forceRerender(); } catch (e) {} } }); });
     refreshCode();
   }
   let saveT;
@@ -933,10 +994,11 @@ is_color_seen('red') / color_x('red') / color_size('red')
     if (!$('#tutorPane').classList.contains('on')) return;
     if (tmode === 'check') {
       const items = tutor.check();
-      tbody.innerHTML = bot(t('tutor_hello')) + items.map((it) => `<div class="chk ${it.lv}"><span class="ic">${ICON[it.lv]}</span><div>${it.html}${it.id ? ` <button class="linkbtn" data-show="${it.id}">${t('tutor_show')}</button>` : ''}${it.action === 'learn' ? ` <button class="linkbtn" data-learn>${t('tutor_open_learn')}</button>` : ''}</div></div>`).join('') +
+      tbody.innerHTML = bot(t('tutor_hello')) + items.map((it) => `<div class="chk ${it.lv}"><span class="ic">${ICON[it.lv]}</span><div>${it.html}${it.id ? ` <button class="linkbtn" data-show="${it.id}">${t('tutor_show')}</button>` : ''}${it.action === 'learn' ? ` <button class="linkbtn" data-learn>${t('tutor_open_learn')}</button>` : ''}${it.action === 'learnPose' ? ` <button class="linkbtn" data-learn-pose>${t('tutor_open_learn')}</button>` : ''}</div></div>`).join('') +
         (lastErr ? `<div class="chk err"><span class="ic">⛔</span><div>${esc(tf('tt_lastError', lastErr))} <button class="linkbtn" data-askerr>${t('tt_error')}</button></div></div>` : '');
       tbody.querySelectorAll('[data-show]').forEach((b) => (b.onclick = () => { const bl = ws.getBlockById(b.dataset.show); if (bl) { glow([bl.id]); bl.select(); } }));
       tbody.querySelectorAll('[data-learn]').forEach((b) => (b.onclick = () => { ensureDefaultClasses(); openLearn('obj'); }));
+      tbody.querySelectorAll('[data-learn-pose]').forEach((b) => (b.onclick = () => { ensureDefaultPoses(); openLearn('pose'); }));
       tbody.querySelectorAll('[data-askerr]').forEach((b) => (b.onclick = () => { setTMode('chat'); askAI('error'); }));
     } else if (tmode === 'explain') {
       const bl = selectedId && ws.getBlockById(selectedId);
@@ -1229,6 +1291,6 @@ is_color_seen('red') / color_x('red') / color_size('red')
   })();
   renderHub(); renderKeys(); renderVars(); renderCam(); renderCamRead(); renderTutor();
 
-  window.__wedo = { get ws() { return ws; }, hub, rt, genJS, genPython, setLanguage, tutor, currentProject, get ms() { return multiselect; } };
+  window.__wedo = { get ws() { return ws; }, hub, cam, rt, genJS, genPython, setLanguage, tutor, currentProject, get ms() { return multiselect; } };
   log(t('ready'), 'sys');
 })();

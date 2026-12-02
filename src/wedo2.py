@@ -41,6 +41,7 @@ __all__ = [
     "is_color_seen", "color_x", "color_y", "color_size",
     # AI 학습
     "load_learning", "learn_color", "is_learned", "learned_name", "learned_confidence",
+    "is_pose", "pose_name", "pose_confidence",
     # 리스트
     "list_add", "list_insert", "list_replace", "list_delete", "list_item", "list_length", "list_contains",
     "list_index", "list_sum", "list_average", "list_max", "list_min", "list_items", "list_from_text",
@@ -496,6 +497,8 @@ _MODEL_URLS = {
 _KNN_K, _CONF_MIN = 7, 60
 _learn_classes = []   # [(name, numpy 배열 N×D)]
 _learn_colors = {}    # name → (hue, hue_range, min_s, min_v)
+_learn_poses = []     # [(name, numpy 배열 N×26)]  자세 학습
+_POSE_PTS = (0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28)
 _BODY = {"NOSE": 0, "LEFT_SHOULDER": 11, "RIGHT_SHOULDER": 12, "LEFT_ELBOW": 13, "RIGHT_ELBOW": 14,
          "LEFT_WRIST": 15, "RIGHT_WRIST": 16, "LEFT_HIP": 23, "RIGHT_HIP": 24, "LEFT_KNEE": 25,
          "RIGHT_KNEE": 26, "LEFT_ANKLE": 27, "RIGHT_ANKLE": 28}
@@ -526,6 +529,7 @@ class _Camera:
         self.closed = False
         self.done = set()   # 한 번 이상 처리된 기능
         self.pred = None     # (클래스 이름, 확신도 %, {이름: %})
+        self.pose_pred = None  # 자세 학습 결과 (같은 형식)
 
     # --- 준비 ---
     def _libs(self):
@@ -548,6 +552,11 @@ class _Camera:
         return path
 
     def need(self, mode):
+        if mode == "posel":
+            # 자세 학습은 스켈레톤 모델을 같이 씀
+            self.need("pose")
+            self.want.add("posel")
+            return
         if mode in self.want or self.closed:
             return
         self._libs()
@@ -609,6 +618,9 @@ class _Camera:
                 if pick == "pose":
                     r = self.tasks["pose"].detect_for_video(image, ts)
                     self.pose = r.pose_landmarks[0] if r.pose_landmarks else None
+                    if "posel" in self.want:
+                        f = _pose_feature(self.pose)
+                        self.pose_pred = _pose_knn(f) if f is not None else None
                     self.done.add("pose")
                 elif pick == "hand":
                     r = self.tasks["hand"].recognize_for_video(image, ts)
@@ -681,6 +693,9 @@ class _Camera:
         if self.pred and self.pred[0]:
             cv2.putText(img, f"{self.pred[0]} {self.pred[1]}%", (10, h - 16), cv2.FONT_HERSHEY_SIMPLEX, 0.9,
                         (237, 58, 124) if self.pred[1] >= _CONF_MIN else (160, 160, 160), 2)
+        if self.pose_pred and self.pose_pred[0]:
+            cv2.putText(img, f"pose: {self.pose_pred[0]} {self.pose_pred[1]}%", (10, h - 46), cv2.FONT_HERSHEY_SIMPLEX, 0.9,
+                        (12, 65, 194) if self.pose_pred[1] >= _CONF_MIN else (160, 160, 160), 2)
         for o in self.objects:
             x, y, bw, bh = o["box"]
             x = w - x - bw
@@ -890,7 +905,14 @@ def load_learning(path):
             _learn_classes.append((c["name"], np.stack(rows)))
     for c in data.get("colors", []):
         learn_color(c["name"], c["h"], c["hr"], c["smin"], c["vmin"])
-    print(f"학습 파일을 불러왔습니다: 사물 {len(_learn_classes)}개, 색 {len(data.get('colors', []))}개")
+    _learn_poses.clear()
+    for c in data.get("poses", []):
+        rows = [np.asarray(v, dtype=np.float32) for v in c.get("samples", []) if len(v) == 2 * len(_POSE_PTS)]
+        if len(rows) >= 3:
+            _learn_poses.append((c["name"], np.stack(rows)))
+    if len(_learn_poses) < 2:
+        _learn_poses.clear()   # 웹과 같이: 자세 2개 이상에 3개 이상씩 있어야 알아봄
+    print(f"학습 파일을 불러왔습니다: 사물 {len(_learn_classes)}개, 색 {len(data.get('colors', []))}개, 자세 {len(_learn_poses)}개")
 
 
 def learn_color(name, hue, hue_range=14, min_s=0.3, min_v=0.2):
@@ -916,6 +938,66 @@ def _knn(e):
     best = max(votes, key=lambda n: (votes[n], total[n]))
     scores = {nm: round(votes.get(nm, 0) / k * 100) for nm, _ in _learn_classes}
     return best, scores[best], scores
+
+
+def _pose_feature(lm):
+    """스켈레톤 → 자세 특징 26개 (위두 메이커스 웹 · 워드블럭 에디터와 같은 계산).
+    두 어깨 가운데가 원점, 어깨 너비가 1. 안 보이는 관절은 (0, 4). X 는 거울 화면 기준."""
+    import numpy as np
+    if lm is None or len(lm) < 29:
+        return None
+    vis = lambda p: getattr(p, "visibility", 1.0) if getattr(p, "visibility", None) is not None else 1.0  # noqa: E731
+    ls, rs = lm[11], lm[12]
+    if vis(ls) < 0.5 or vis(rs) < 0.5:
+        return None
+    cx, cy = (ls.x + rs.x) / 2, (ls.y + rs.y) / 2
+    sc = max(((ls.x - rs.x) ** 2 + (ls.y - rs.y) ** 2) ** 0.5, 0.02)
+    f = np.zeros(2 * len(_POSE_PTS), dtype=np.float32)
+    for i, k in enumerate(_POSE_PTS):
+        p = lm[k]
+        ok = vis(p) > 0.5 and -0.05 < p.x < 1.05 and -0.05 < p.y < 1.05
+        f[2 * i] = min(4, max(-4, -(p.x - cx) / sc)) if ok else 0
+        f[2 * i + 1] = min(4, max(-4, (p.y - cy) / sc)) if ok else 4
+    return f
+
+
+def _pose_knn(f):
+    import numpy as np
+    if not _learn_poses:
+        return None
+    names, dists = [], []
+    for nm, mat in _learn_poses:
+        dists.append(((mat - f) ** 2).sum(axis=1))
+        names += [nm] * len(mat)
+    dists = np.concatenate(dists)
+    k = min(_KNN_K, len(dists))
+    top = np.argsort(dists)[:k]
+    votes, total = {}, {}
+    for i in top:
+        votes[names[i]] = votes.get(names[i], 0) + 1
+        total[names[i]] = total.get(names[i], 0) + float(dists[i])
+    best = max(votes, key=lambda n: (votes[n], -total[n]))
+    scores = {nm: round(votes.get(nm, 0) / k * 100) for nm, _ in _learn_poses}
+    return best, scores[best], scores
+
+
+def is_pose(name):
+    """학습한 자세가 name 인가? (확신도 60% 이상)"""
+    _cam.need("posel")
+    p = _cam.pose_pred
+    return bool(p and p[0] == name and p[1] >= _CONF_MIN)
+
+
+def pose_name():
+    _cam.need("posel")
+    p = _cam.pose_pred
+    return p[0] if p and p[1] >= _CONF_MIN else ""
+
+
+def pose_confidence(name):
+    _cam.need("posel")
+    p = _cam.pose_pred
+    return p[2].get(name, 0) if p else 0
 
 
 def is_learned(name):

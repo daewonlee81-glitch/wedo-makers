@@ -24,6 +24,7 @@
     c_motor_never_off: ['모터를 켜는 블록은 있는데 끄는 블록이 없어요. 정지 버튼을 누를 때까지 계속 돌아요. 일부러 그런 게 아니라면 <b>모터 끄기</b>나 <b>○초 동안 켜기</b>를 써 보세요.', 'You turn a motor on but never off — it spins until you press Stop. If that is not on purpose, use <b>turn motor off</b> or <b>on for ○ seconds</b>.', 'モーターをオンにしていますがオフにしていません。停止を押すまで回り続けます。わざとでなければ<b>オフ</b>や<b>○秒オン</b>を使おう。', '有开启马达的积木但没有关闭，会一直转到你按停止。如果不是故意的，试试<b>关闭马达</b>或<b>开启○秒</b>。', 'Enciendes un motor pero nunca lo apagas: gira hasta pulsar Detener. Si no es a propósito, usa <b>apagar motor</b> o <b>encender durante ○ s</b>.'],
     c_var_unset: ['변수 <b>{name}</b>의 값을 읽지만 처음 값을 넣는 블록이 없어요. 시작할 때 <b>{name}를 0로 설정</b>을 넣어 보세요.', 'Variable <b>{name}</b> is read but never set. Add <b>set {name} to 0</b> at the start.', '変数 <b>{name}</b> を読んでいますが、最初に値を入れていません。最初に <b>{name} を 0 にする</b> を入れよう。', '读取了变量 <b>{name}</b>，但从未给它赋初值。在开始处加上<b>将 {name} 设为 0</b>。', 'Lees la variable <b>{name}</b> pero nunca le das valor. Añade <b>fijar {name} a 0</b> al principio.'],
     c_power_range: ['모터 파워는 0~100 사이여야 해요. 지금 <b>{v}</b>이 들어 있어요.', 'Motor power must be between 0 and 100 — it is <b>{v}</b> now.', 'モーターのパワーは 0〜100 です。いまは <b>{v}</b> です。', '马达功率应在 0~100 之间，现在是 <b>{v}</b>。', 'La potencia debe estar entre 0 y 100; ahora es <b>{v}</b>.'],
+    c_pose_untrained: ['<b>학습한 자세</b> 블록을 쓰는데 아직 자세를 모으지 않았어요. AI 학습 창의 <b>자세 학습</b>에서 자세 2개 이상에 3개 이상씩 모으세요.', 'You use <b>learned pose</b> blocks but no poses are collected yet. In <b>Pose learning</b> of the Teach window, collect 3+ samples in 2 or more poses.', '<b>学習したポーズ</b>ブロックを使っていますが、まだポーズを集めていません。学習ウィンドウの<b>ポーズの学習</b>で2つ以上のポーズに3個以上ずつ集めよう。', '使用了<b>学习的姿势</b>积木，但还没有收集姿势。请在训练窗口的<b>姿势学习</b>中为 2 个以上的姿势各收集 3 个以上。', 'Usas bloques de <b>postura aprendida</b> pero aún no hay posturas. En <b>Aprender posturas</b>, reúne 3+ muestras en 2 o más posturas.'],
     c_learn_untrained: ['<b>학습한 사물</b> 블록을 쓰는데 아직 학습시키지 않았어요. AI 학습 창에서 사진을 모으고 <b>학습시키기</b>를 누르세요.', 'You use <b>learned object</b> blocks but nothing is trained yet. Collect photos in the Teach window and press <b>Train</b>.', '<b>学習した物</b>ブロックを使っていますが、まだ学習していません。学習ウィンドウで写真を集めて<b>学習させる</b>を押そう。', '使用了<b>学习的物体</b>积木，但还没有训练。请在训练窗口收集照片并按<b>开始训练</b>。', 'Usas bloques de <b>objeto aprendido</b> pero aún no hay entrenamiento. Reúne fotos y pulsa <b>Entrenar</b>.'],
     c_learn_no_bg: ['학습한 클래스에 <b>배경(아무것도 없음)</b>이 없어요. 물건이 없을 때도 AI가 아무 클래스나 고를 수 있어요. 배경 사진도 학습시켜 보세요.', 'There is no <b>Background (nothing)</b> class with photos. Without it the AI must pick some class even when nothing is there.', '<b>背景（なにもない）</b>クラスに写真がありません。物がないときも AI はどれかを選んでしまいます。', '<b>背景（什么都没有）</b>类别没有照片。没有物体时 AI 也会随便选一个类别。', 'No hay fotos en la clase <b>Fondo (nada)</b>. Sin ella, la IA elegirá alguna clase aunque no haya nada.'],
     c_no_dist: ['<b>거리 센서</b> 블록을 쓰는데 허브에 거리 센서가 연결되어 있지 않아요.', 'You use <b>distance</b> blocks but no distance sensor is plugged into the hub.', '<b>距離センサー</b>のブロックを使っていますが、ハブに距離センサーがつながっていません。', '使用了<b>距离传感器</b>积木，但集线器上没有连接距离传感器。', 'Usas bloques de <b>distancia</b> pero no hay sensor de distancia conectado.'],
@@ -103,7 +104,7 @@
 
   const CAT_BY_PREFIX = [
     [/^wedo_when_/, 'event', 'cat_event'], [/^wedo_motor_/, 'motor', 'cat_motor'], [/^wedo_light_/, 'light', 'cat_light'],
-    [/^wedo_sound_/, 'sound', 'cat_sound'], [/^wedo_cam_learned_/, 'learn', 'cat_cam'], [/^wedo_cam_/, 'cam', 'cat_cam'],
+    [/^wedo_sound_/, 'sound', 'cat_sound'], [/^wedo_cam_(learned|pose)_/, 'learn', 'cat_cam'], [/^wedo_cam_/, 'cam', 'cat_cam'],
     [/^wedo_(distance|tilt|button|key_pressed|timer|reset_timer)/, 'sensor', 'cat_sensor'],
     [/^(wedo_wait|wedo_forever|wedo_stop|controls_)/, 'control', 'cat_control'],
     [/^(math_|logic_|text)/, 'op', 'cat_op'], [/^variables_|^math_change/, 'var', 'cat_var'], [/^wedo_list_/, 'list', 'cat_list'], [/^wedo_print/, 'out', 'cat_out']
@@ -153,6 +154,7 @@
         else if (!cam.classes.some((c) => c.samples.length >= 3 && /배경|background|背景|fondo|nada|なにも/i.test(c.name)))
           out.push({ lv: 'tip', html: t('c_learn_no_bg'), action: 'learn' });
       }
+      if ([...types].some((x) => /^wedo_cam_pose_/.test(x)) && !cam.poseReady()) out.push({ lv: 'err', html: t('c_pose_untrained'), action: 'learnPose' });
       if ([...types].some((x) => window.WEDO_CAM.CAM_MODE[x]) && !window.isSecureContext) out.push({ lv: 'err', html: t('c_cam_https') });
       // 허브 장치
       if (hub.connected) {
