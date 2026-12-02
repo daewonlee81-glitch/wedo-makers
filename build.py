@@ -4,6 +4,8 @@ B = R / "node_modules/blockly"
 src = (R / "src/index.html").read_text(encoding="utf-8")
 blockly = "\n".join((B / f).read_text(encoding="utf-8") for f in
                     ["blockly_compressed.js", "blocks_compressed.js", "javascript_compressed.js", "python_compressed.js"])
+# 여러 블록 선택 (Shift) — MIT App Inventor 의 workspace-multiselect 1.0.2 (Apache-2.0), Robomakers_APP 와 같은 파일
+blockly += "\n" + (R / "vendor/multiselect/multiselect.js").read_text(encoding="utf-8")
 # Blockly 기본 블록 번역: 각 언어 파일을 따로 객체로 담아 두고, 언어를 바꿀 때 Blockly.Msg 에 덮어쓴다
 msgs = "window.BLOCKLY_MSGS = {};\n" + "\n".join(
     f"window.BLOCKLY_MSGS[{json.dumps(code)}] = (function () {{ var root = {{ Blockly: {{ Msg: {{}} }} }}; (function () {{\n"

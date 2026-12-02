@@ -144,9 +144,41 @@
   let suppressSave = false;
   function applyBlocklyMessages(lang) {
     Object.assign(Blockly.Msg, window.BLOCKLY_MSGS.en, window.BLOCKLY_MSGS[I18N.BLOCKLY_CODE[lang]] || {});
+    // 여러 블록 선택 메뉴 글
+    Object.assign(Blockly.Msg, { CROSS_TAB_COPY: t('ms_copy'), CROSS_TAB_COPY_X_BLOCKS: t('ms_copyN'), CROSS_TAB_PASTE: t('ms_paste'),
+      CROSS_TAB_PASTE_X_ELEMENTS: t('ms_pasteN'), DUPLICATE_X_BLOCKS: t('ms_dupN') });
+  }
+  /* 여러 블록 선택: Shift 를 누른 채 클릭 = 하나씩 더 선택, Shift 를 누른 채 빈 곳 끌기 = 상자로 선택.
+     함께 끌기·Ctrl+C·Ctrl+V·Delete·복제. 오른쪽 아래 단추를 켜면 Shift 없이 (태블릿 터치용).
+     MIT App Inventor 의 workspace-multiselect 플러그인 (vendor/multiselect, Apache-2.0) */
+  let multiselect = null;
+  const MS_ON = '', MS_OFF = ''; // 플러그인 단추를 숨겨 그림은 쓰지 않음
+  function initMultiselect() {
+    if (!window.Multiselect) return;
+    try {
+      multiselect = new window.Multiselect(ws);
+      multiselect.init({
+        useDoubleClick: false, bumpNeighbours: false,
+        multiFieldUpdate: false,   // 같은 블록 여러 개의 값이 한꺼번에 바뀌면 헷갈려 끔
+        workspaceAutoFocus: false, // 마우스만 올려도 블록 화면이 키 입력을 가져가지 않게
+        // 플러그인 단추는 숨기고, 오른쪽 아래 확대 단추 줄의 #zMulti 로 켜고 끔
+        multiselectIcon: { hideIcon: true, weight: 3, enabledIcon: MS_ON, disabledIcon: MS_OFF },
+        multiSelectKeys: ['Shift'],
+        multiselectCopyPaste: { crossTab: true, menu: true },
+      });
+    } catch (e) { console.warn('multiselect', e); multiselect = null; }
+    document.getElementById('zMulti')?.setAttribute('aria-pressed', 'false');
+  }
+  // 플러그인은 블록 화면에 초점이 있을 때만 Shift 를 알아채므로, 문서 전체에서 넘겨 줌 (글 쓰는 칸 빼고)
+  {
+    const typing = (el) => el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable);
+    const inWs = () => ws && ws.getInjectionDiv().contains(document.activeElement);
+    document.addEventListener('keydown', (e) => { if (multiselect && e.key === 'Shift' && !e.repeat && !typing(e.target) && !inWs()) multiselect.onKeyDown_?.(e); });
+    document.addEventListener('keyup', (e) => { if (multiselect && e.key === 'Shift' && !inWs()) multiselect.onKeyUp_?.(e); });
+    window.addEventListener('blur', () => multiselect?.onKeyUp_?.({ key: 'Shift' }));
   }
   function createWorkspace(state) {
-    if (ws) { suppressSave = true; ws.dispose(); }
+    if (ws) { suppressSave = true; try { multiselect?.dispose(true); } catch (e) { /* 무시 */ } multiselect = null; ws.dispose(); }
     ws = Blockly.inject('blockArea', {
       toolbox: buildToolbox(), theme, renderer: 'zelos', sounds: false, trashcan: false,
       zoom: { controls: false, wheel: true, startScale: 0.8, maxScale: 2, minScale: 0.35, scaleSpeed: 1.15, pinch: true },
@@ -154,6 +186,7 @@
       move: { scrollbars: true, drag: true, wheel: false }
     });
     ws.addChangeListener(Blockly.Events.disableOrphans);
+    initMultiselect();
     // 변수 분류: 숫자를 바로 넣을 수 있게
     ws.registerButtonCallback('WEDO_LEARN', () => { ensureDefaultClasses(); openLearn('obj'); });
     ws.registerButtonCallback('WEDO_CREATE_VAR', (btn) => Blockly.Variables.createVariableButtonHandler(btn.getTargetWorkspace(), null, ''));
@@ -184,6 +217,14 @@
     return ws;
   }
   $('#zIn').onclick = () => ws.zoomCenter(1);
+  // 여러 블록 선택 켜기·끄기 (태블릿처럼 Shift 가 없을 때)
+  $('#zMulti').onclick = () => {
+    const c = multiselect?.controls_;
+    if (!c) return;
+    c.enabled = !c.enabled;
+    c.enabled ? c.enableMultiselect(true) : c.disableMultiselect(true);
+    $('#zMulti').setAttribute('aria-pressed', String(c.enabled));
+  };
   $('#zOut').onclick = () => ws.zoomCenter(-1);
   $('#zFit').onclick = () => { ws.zoomToFit(); if (ws.scale > 1) ws.setScale(1); ws.scrollCenter(); };
 
@@ -1188,6 +1229,6 @@ is_color_seen('red') / color_x('red') / color_size('red')
   })();
   renderHub(); renderKeys(); renderVars(); renderCam(); renderCamRead(); renderTutor();
 
-  window.__wedo = { get ws() { return ws; }, hub, rt, genJS, genPython, setLanguage, tutor, currentProject };
+  window.__wedo = { get ws() { return ws; }, hub, rt, genJS, genPython, setLanguage, tutor, currentProject, get ms() { return multiselect; } };
   log(t('ready'), 'sys');
 })();

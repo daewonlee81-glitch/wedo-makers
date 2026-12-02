@@ -536,6 +536,12 @@
 <p class="muted">Lo aprendido se guarda con el proyecto. Para Python en un PC, pon el archivo de <b>Guardar archivo para Python</b> junto a tu .py.</p>
 </div>`],
     /* ---------- 리스트 (Robomakers_APP 와 같은 블록 · 번호는 1부터) ---------- */
+    t_multi: ['여러 블록 선택 (Shift 를 누른 채 클릭해도 됩니다)', 'Select several blocks (or hold Shift and click)', '複数のブロックを選ぶ (Shift を押したままクリックでも可)', '选择多个积木（也可以按住 Shift 点击）', 'Seleccionar varios bloques (o mantén Shift y haz clic)'],
+    ms_copy: ['복사', 'Copy', 'コピー', '复制', 'Copiar'],
+    ms_copyN: ['블록 %1개 복사', 'Copy %1 blocks', 'ブロック %1 個をコピー', '复制 %1 个积木', 'Copiar %1 bloques'],
+    ms_paste: ['붙여넣기', 'Paste', '貼り付け', '粘贴', 'Pegar'],
+    ms_pasteN: ['%1개 붙여넣기', 'Paste %1 items', '%1 個を貼り付け', '粘贴 %1 项', 'Pegar %1 elementos'],
+    ms_dupN: ['블록 %1개 복제', 'Duplicate %1 blocks', 'ブロック %1 個を複製', '复制出 %1 个积木', 'Duplicar %1 bloques'],
     cat_list: ["리스트", "Lists", "リスト", "列表", "Listas"],
     list_name: ["리스트", "list", "リスト", "列表", "lista"],
     list_item: ["항목", "item", "項目", "项目", "elemento"],
