@@ -555,10 +555,20 @@
       this.classes = []; this.learnedColors = []; this.model = null; this.pred = null;
       this.poseClasses = []; this.posePred = null; this.handClasses = []; this.handPred = null;
       if (o && o.format === 'wedomakers-learning') {
-        this.handClasses = (o.hands || []).map((c) => ({ id: c.id || newId('h'), name: c.name, samples: (c.samples || []).map((v) => Float32Array.from(v)) }));
-        this.poseClasses = (o.poses || []).map((c) => ({ id: c.id || newId('p'), name: c.name, samples: (c.samples || []).map((v) => Float32Array.from(v)) }));
-        this.classes = (o.classes || []).map((c) => ({ id: c.id || newId('k'), name: c.name, samples: (c.samples || []).map(decodeVec), thumbs: c.thumbs || [] }));
-        this.learnedColors = (o.colors || []).map((c) => Object.assign({}, c));
+        // 파일(남이 준 프로젝트일 수 있음)에서 온 값은 화면 HTML 에 들어가므로 형식을 검사해서 받음
+        const arr = (x) => (Array.isArray(x) ? x : []);
+        const id = (x, p) => (typeof x === 'string' && /^[\w-]{1,40}$/.test(x) ? x : newId(p));
+        const name = (x) => String(x == null ? '?' : x).slice(0, 40);
+        const num = (x, lo, hi, d) => (Number.isFinite(+x) ? Math.min(hi, Math.max(lo, +x)) : d);
+        const vecs = (list) => arr(list).slice(0, MAX_SAMPLES).map((v) => Float32Array.from(arr(v), (x) => +x || 0));
+        const thumb = (u) => typeof u === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(u);
+        const rgb = (x) => { const m = /^rgb\((\d{1,3}),\s*(\d{1,3}),\s*(\d{1,3})\)$/.exec(String(x || '')); return m ? `rgb(${m[1] & 255},${m[2] & 255},${m[3] & 255})` : 'rgb(128,128,128)'; };
+        this.handClasses = arr(o.hands).map((c) => ({ id: id(c && c.id, 'h'), name: name(c && c.name), samples: vecs(c && c.samples) }));
+        this.poseClasses = arr(o.poses).map((c) => ({ id: id(c && c.id, 'p'), name: name(c && c.name), samples: vecs(c && c.samples) }));
+        this.classes = arr(o.classes).map((c) => ({ id: id(c && c.id, 'k'), name: name(c && c.name), samples: arr(c && c.samples).slice(0, MAX_SAMPLES).map((b) => { try { return decodeVec(String(b)); } catch (e) { return null; } }).filter(Boolean), thumbs: arr(c && c.thumbs).filter(thumb).slice(0, 12) }));
+        this.learnedColors = arr(o.colors).filter((c) => c && typeof c === 'object').map((c) => ({
+          id: id(c.id, 'c'), name: name(c.name), h: num(c.h, 0, 360, 0), hr: num(c.hr, 1, 90, 15), smin: num(c.smin, 0, 1, 0.3), vmin: num(c.vmin, 0, 1, 0.2), rgb: rgb(c.rgb),
+        }));
         if (o.trained) this.train();
       }
       this._changed();
