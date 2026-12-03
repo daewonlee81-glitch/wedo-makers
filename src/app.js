@@ -121,6 +121,10 @@
           { kind: 'button', text: t('learn_pose_btn'), callbackkey: 'WEDO_LEARN_POSE' },
           B('wedo_cam_pose_is'), B('wedo_cam_pose_name'), B('wedo_cam_pose_conf'),
           B('wedo_when_cond', { COND: { block: { type: 'wedo_cam_pose_is' } } }),
+          { kind: 'label', text: '🙂 ' + t('cam_m_facel') },
+          { kind: 'button', text: t('learn_face_btn'), callbackkey: 'WEDO_LEARN_FACE' },
+          B('wedo_cam_face_seen'), B('wedo_cam_face_is'), B('wedo_cam_face_name'), B('wedo_cam_face_conf'),
+          B('wedo_when_cond', { COND: { block: { type: 'wedo_cam_face_is' } } }),
           { kind: 'sep', gap: 20 },
           B('wedo_motor_power', { POWER: { block: { type: 'wedo_cam_hand_pos', fields: { AXIS: 'y' } } } }, { fields: { PORT: '1' } }),
           B('wedo_when_cond', { COND: { block: { type: 'wedo_cam_gesture', fields: { G: 'Closed_Fist' } } } })] },
@@ -199,6 +203,7 @@
     ws.registerButtonCallback('WEDO_LEARN', () => { ensureDefaultClasses(); openLearn('obj'); });
     ws.registerButtonCallback('WEDO_LEARN_POSE', () => { ensureDefaultPoses(); openLearn('pose'); });
     ws.registerButtonCallback('WEDO_LEARN_HAND', () => { ensureDefaultHands(); openLearn('hand'); });
+    ws.registerButtonCallback('WEDO_LEARN_FACE', () => { ensureDefaultFaces(); openLearn('face'); });
     ws.registerButtonCallback('WEDO_CREATE_VAR', (btn) => Blockly.Variables.createVariableButtonHandler(btn.getTargetWorkspace(), null, ''));
     ws.registerToolboxCategoryCallback('WEDO_VARIABLE', (w) => {
       const items = [{ kind: 'button', text: t('var_create'), callbackkey: 'WEDO_CREATE_VAR' }];
@@ -356,9 +361,10 @@
     const usesLearned = used.some((b) => /^wedo_cam_learned_/.test(b.type));
     const usesPose = used.some((b) => /^wedo_cam_pose_/.test(b.type));
     const usesHand = used.some((b) => /^wedo_cam_handl_/.test(b.type));
+    const usesFace = used.some((b) => /^wedo_cam_face_(is|name|conf)$/.test(b.type));
     const colorIds = new Set(used.map((b) => (b.getField('COLOR') && b.type.startsWith('wedo_cam_color') ? b.getFieldValue('COLOR') : '')).filter((v) => v.startsWith('u:')));
     const extra = [];
-    if ((usesLearned && cam.classes.length) || (usesPose && cam.poseClasses.length) || (usesHand && cam.handClasses.length)) extra.push(`load_learning('${learnFileName()}')`);
+    if ((usesLearned && cam.classes.length) || (usesPose && cam.poseClasses.length) || (usesHand && cam.handClasses.length) || (usesFace && cam.faceClasses.length)) extra.push(`load_learning('${learnFileName()}')`);
     cam.learnedColors.filter((c) => colorIds.has('u:' + c.id)).forEach((c) => {
       extra.push(`learn_color(${JSON.stringify(c.name)}, hue=${c.h}, hue_range=${c.hr}, min_s=${c.smin}, min_v=${c.vmin})`);
     });
@@ -433,7 +439,7 @@ is_color_seen('red') / color_x('red') / color_size('red')
       `Hub: ${hub.connected ? hub.state.name + ' · ports ' + JSON.stringify(hub.state.ports) + ' · battery ' + hub.state.battery : 'not connected'}`,
       `Page: ${location.href.split('#')[0]}`,
       `Learning: ${cam.classes.map((c) => c.name + '=' + c.samples.length).join(', ') || '-'} · colors ${cam.learnedColors.length} · trained ${!!cam.model} · poses ${cam.poseClasses.map((c) => c.name + '=' + c.samples.length).join(', ') || '-'}`,
-      `Camera: ${cam.on ? 'on' : 'off'} · ${['pose', 'hand', 'object', 'color', 'learn', 'posel'].map((m) => m + '=' + cam.status(m) + (cam.errors[m] ? '(' + cam.errors[m] + ')' : '')).join(' ')}`,
+      `Camera: ${cam.on ? 'on' : 'off'} · ${['pose', 'hand', 'object', 'color', 'learn', 'posel', 'handl', 'facel'].map((m) => m + '=' + cam.status(m) + (cam.errors[m] ? '(' + cam.errors[m] + ')' : '')).join(' ')}`,
       '', '--- console ---', ...lines
     ].join('\n');
   }
@@ -538,6 +544,7 @@ is_color_seen('red') / color_x('red') / color_size('red')
     }
     if (modes.includes('posel') && !cam.poseReady()) log(t('learn_pose_need'), 'warn');
     if (modes.includes('handl') && !cam.handReady()) log(t('learn_hand_need'), 'warn');
+    if (modes.includes('facel') && !cam.faceReady() && cam.faceClasses.length) log(t('learn_face_need'), 'warn');
     const failed = modes.filter((m) => cam.errors[m]);
     if (failed.length) { failed.forEach((m) => log(`${t('cam_err_model')} — ${t('cam_m_' + m)}: ${cam.errors[m]}`, 'err')); return false; }
     if (todo.length) log(t('cam_ready_log'), 'sys');
@@ -703,7 +710,7 @@ is_color_seen('red') / color_x('red') / color_size('red')
       cb.parentElement.dataset.st = st;
       cb.parentElement.title = st === 'error' ? cam.errors[m] : '';
     });
-    const busy = ['pose', 'hand', 'object', 'learn', 'posel', 'handl'].some((m) => cam.status(m) === 'loading');
+    const busy = ['pose', 'hand', 'object', 'learn', 'posel', 'handl', 'facel'].some((m) => cam.status(m) === 'loading');
     $('#camStatus').textContent = !cam.on ? t('cam_off') : busy ? t('cam_loading') : `${cam.fps} fps`;
   }
   function renderCamRead() {
@@ -714,6 +721,7 @@ is_color_seen('red') / color_x('red') / color_size('red')
     if (cam.want.object) { const names = [...new Set(cam.objects.map((o) => window.CAM_LABEL(o.name)))]; out.push(`<span><b>${t('cam_m_object')}</b> ${names.length ? esc(names.join(', ')) : '–'}</span>`); }
     if (cam.want.color || cam.learnedColors.length) { const cs = Object.keys(cam.colors).filter((k) => cam.colors[k].seen).map((k) => (k.startsWith('u:') ? '★ ' + window.WEDO_LEARN.colorName(k) : t('cc_' + k))); out.push(`<span><b>${t('cam_m_color')}</b> ${cs.length ? esc(cs.join(', ')) : '–'}</span>`); }
     if (cam.want.learn && cam.model) { const nm = cam.learnedName(); out.push(`<span><b>🧠</b> ${nm ? esc(nm) + ' ' + cam.pred.conf + '%' : '–'}</span>`); }
+    if (cam.want.facel) { const nm = cam.faceName(); out.push(`<span><b>🙂</b> ${nm ? esc(nm) + ' ' + cam.facePred.conf + '%' : cam.faceSeen() ? '?' : '–'}</span>`); }
     if (cam.want.handl && cam.handReady()) { const nm = cam.handName(); out.push(`<span><b>🖐</b> ${nm ? esc(nm) + ' ' + cam.handPred.conf + '%' : '–'}</span>`); }
     if (cam.want.posel && cam.poseReady()) { const nm = cam.poseName(); out.push(`<span><b>🤸</b> ${nm ? esc(nm) + ' ' + cam.posePred.conf + '%' : '–'}</span>`); }
     const html = out.join('');
@@ -729,6 +737,8 @@ is_color_seen('red') / color_x('red') / color_size('red')
     colors: () => cam.learnedColors,
     poses: () => cam.poseClasses,
     hands: () => cam.handClasses,
+    faces: () => cam.faceClasses,
+    faceName: (id) => { const c = cam.faceClasses.find((q) => q.id === id); return c ? c.name : ''; },
     handName: (id) => { const c = cam.handClasses.find((q) => q.id === id); return c ? c.name : ''; },
     className: (id) => { const c = cam.classes.find((q) => q.id === id); return c ? c.name : ''; },
     poseName: (id) => { const c = cam.poseClasses.find((q) => q.id === id); return c ? c.name : ''; },
@@ -737,11 +747,12 @@ is_color_seen('red') / color_x('red') / color_size('red')
   const learnBg = $('#learnBg'), learnEl = learnBg.querySelector('.learn');
   const lctx = $('#learnCanvas').getContext('2d');
   let ltab = 'obj', learnLoop = 0;
+  const LMODE = () => ({ pose: 'posel', hand: 'handl', face: 'facel' })[ltab] || 'learn';
   function openLearn(tab) {
     learnBg.hidden = false;
     setLTab(tab || ltab);
     renderLearn();
-    if (cam.on) cam.enable((ltab === 'pose' ? 'posel' : ltab === 'hand' ? 'handl' : 'learn'), true);
+    if (cam.on) cam.enable(LMODE(), true);
     const draw = () => {
       if (learnBg.hidden) return;
       const src = $('#camCanvas');
@@ -764,6 +775,8 @@ is_color_seen('red') / color_x('red') / color_size('red')
     if (tab === 'pose') ensureDefaultPoses();
     if (tab === 'hand' && cam.on) cam.enable('handl', true);
     if (tab === 'hand') ensureDefaultHands();
+    if (tab === 'face' && cam.on) cam.enable('facel', true);
+    if (tab === 'face') ensureDefaultFaces();
     renderLearn();
   }
   learnBg.querySelectorAll('[data-ltab]').forEach((b) => (b.onclick = () => setLTab(b.dataset.ltab)));
@@ -772,7 +785,7 @@ is_color_seen('red') / color_x('red') / color_size('red')
     if (sup !== 'ok') { toast(t(sup === 'insecure' ? 'cam_insecure' : 'cam_unsupported')); return false; }
     try { await cam.start(); } catch (e) { toast(t('cam_denied')); return false; }
     showCamWin(true);
-    cam.enable((ltab === 'pose' ? 'posel' : ltab === 'hand' ? 'handl' : 'learn'), true);
+    cam.enable(LMODE(), true);
     if (ltab === 'color') cam.enable('color', true);
     return true;
   }
@@ -793,6 +806,11 @@ is_color_seen('red') / color_x('red') / color_size('red')
     if (cam.handClasses.length) return;
     [1, 2, 3].forEach((n) => cam.addHandClass(t('learn_hand_default') + ' ' + n));
   }
+  // 기본 얼굴 클래스: 사람 1, 사람 2
+  function ensureDefaultFaces() {
+    if (cam.faceClasses.length) return;
+    [1, 2].forEach((n) => cam.addFaceClass(t('learn_face_default') + ' ' + n));
+  }
   let rec = null, lastSeq = 0;
   function startRec(id, btn) {
     stopRec();
@@ -804,7 +822,21 @@ is_color_seen('red') / color_x('red') / color_size('red')
     if (rec) { rec.btn.classList.remove('rec'); rec = null; renderLearn(); }
     if (cam.poseRecId) { const b = document.querySelector('[data-phold].rec'); if (b) b.classList.remove('rec'); cam.poseRecId = null; cam._changed(); }
     if (cam.handRecId) { const b = document.querySelector('[data-hhold].rec'); if (b) b.classList.remove('rec'); cam.handRecId = null; cam._changed(); }
+    if (cam.faceRecId) { const b = document.querySelector('[data-fhold].rec'); if (b) b.classList.remove('rec'); cam.faceRecId = null; cam._changed(); }
   }
+  function startFaceRec(id, btn) {
+    stopRec();
+    if (!cam.on) { toast(t('learn_cam_needed')); return; }
+    if (!cam.isReady('facel')) { toast(t('cam_loading')); return; }
+    btn.classList.add('rec');
+    cam.faceRecId = id;
+  }
+  cam.addEventListener('learning', (e) => {
+    if (e.detail !== 'samples' || !cam.faceRecId) return;
+    const c = cam.faceClasses.find((q) => q.id === cam.faceRecId);
+    const el = document.querySelector(`[data-fcls="${cam.faceRecId}"] .cls-count`);
+    if (c && el) el.textContent = `${c.samples.length} ${t('learn_poses')}`;
+  });
   function startHandRec(id, btn) {
     stopRec();
     if (!cam.on) { toast(t('learn_cam_needed')); return; }
@@ -898,6 +930,21 @@ is_color_seen('red') / color_x('red') / color_size('red')
     $('#handList').querySelectorAll('[data-hdel]').forEach((b) => (b.onclick = () => Blockly.dialog.confirm(t('learn_hand_delete') + '?', (ok) => ok && cam.removeHandClass(b.dataset.hdel))));
     $('#handList').querySelectorAll('[data-hrename]').forEach((inp) => (inp.onchange = () => { cam.renameHandClass(inp.dataset.hrename, inp.value.trim() || '?'); refreshLearnBlocks(); }));
     $('#handInfo').textContent = cam.handReady() ? `✓ ${t('learn_hand_ready')}` : t('learn_hand_need');
+    // 얼굴 목록
+    $('#faceList').innerHTML = cam.faceClasses.map((c) => `
+      <div class="cls" data-fcls="${c.id}">
+        <div class="cls-top"><input value="${esc(c.name)}" data-frename="${c.id}" aria-label="${t('learn_rename')}"><span class="cls-count">${c.samples.length} ${t('learn_poses')}</span></div>
+        <div class="cls-btns">
+          <button class="btn hold" data-fhold="${c.id}">${t('learn_face_hold')}</button>
+          <button class="btn small" data-fclear="${c.id}">${t('learn_face_clear')}</button>
+          <button class="btn small ghost" data-fdel="${c.id}">${t('learn_face_delete')}</button>
+        </div>
+      </div>`).join('');
+    $('#faceList').querySelectorAll('[data-fhold]').forEach((b) => b.addEventListener('pointerdown', (e) => { e.preventDefault(); startFaceRec(b.dataset.fhold, b); }));
+    $('#faceList').querySelectorAll('[data-fclear]').forEach((b) => (b.onclick = () => cam.clearFaceSamples(b.dataset.fclear)));
+    $('#faceList').querySelectorAll('[data-fdel]').forEach((b) => (b.onclick = () => Blockly.dialog.confirm(t('learn_face_delete') + '?', (ok) => ok && cam.removeFaceClass(b.dataset.fdel))));
+    $('#faceList').querySelectorAll('[data-frename]').forEach((inp) => (inp.onchange = () => { cam.renameFaceClass(inp.dataset.frename, inp.value.trim() || '?'); refreshLearnBlocks(); }));
+    $('#faceInfo').textContent = cam.faceReady() ? `✓ ${t('learn_face_ready')}` : t('learn_face_need');
     // 색 목록
     $('#colorList').innerHTML = cam.learnedColors.length ? cam.learnedColors.map((c) => `
       <div class="lcolor" data-col="${c.id}">
@@ -936,6 +983,16 @@ is_color_seen('red') / color_x('red') / color_size('red')
       }).join('');
       return;
     }
+    if (ltab === 'face') {
+      if (!cam.faceReady()) { box.innerHTML = `<p class="muted">${cam.on && cam.isReady('facel') && !cam.faceSeen() ? t('learn_face_none') : t('learn_face_need')}</p>`; return; }
+      const p = cam.facePred;
+      if (!p) { box.innerHTML = `<p class="muted">${t('learn_face_none')}</p>`; return; }
+      box.innerHTML = `<b>${t('learn_result')}</b>` + cam.faceClasses.map((c) => {
+        const v = p.scores[c.id] || 0;
+        return `<div class="pbar ${p.top === c.id && v >= WeCam.CONF_MIN ? 'top' : ''}"><span class="nm">${esc(c.name)}</span><span class="tr"><i style="width:${v}%"></i></span><span class="pc">${v}%</span></div>`;
+      }).join('');
+      return;
+    }
     if (ltab === 'hand') {
       if (!cam.handReady()) { box.innerHTML = `<p class="muted">${t('learn_hand_need')}</p>`; return; }
       const p = cam.handPred;
@@ -952,7 +1009,8 @@ is_color_seen('red') / color_x('red') / color_size('red')
       return `<div class="pbar ${p && p.top === c.id && v >= WeCam.CONF_MIN ? 'top' : ''}"><span class="nm">${esc(c.name)}</span><span class="tr"><i style="width:${v}%"></i></span><span class="pc">${v}%</span></div>`;
     }).join('');
   }
-  setInterval(() => { if (!learnBg.hidden && (ltab === 'color' || ltab === 'pose' || ltab === 'hand')) renderPredict(); }, 250);
+  setInterval(() => { if (!learnBg.hidden && (ltab === 'color' || ltab === 'pose' || ltab === 'hand' || ltab === 'face')) renderPredict(); }, 250);
+  $('#addFace').onclick = () => { cam.addFaceClass(`${t('learn_face_default')} ${cam.faceClasses.length + 1}`); };
   $('#addHand').onclick = () => { cam.addHandClass(`${t('learn_hand_default')} ${cam.handClasses.length + 1}`); };
   $('#addPose').onclick = () => { cam.addPoseClass(`${t('learn_pose_default')} ${cam.poseClasses.length + 1}`); };
   $('#addCls').onclick = () => { cam.addClass(`${t('learn_cls_default')} ${cam.classes.length + 1}`); };
@@ -980,7 +1038,7 @@ is_color_seen('red') / color_x('red') / color_size('red')
   // 학습 이름이 바뀌면 블록 글씨와 Python 코드도 바로 바꾼다
   function refreshLearnBlocks() {
     if (!ws) return;
-    ws.getAllBlocks(false).forEach((b) => { ['CLS', 'COLOR', 'POSE', 'HAND'].forEach((f) => { const fld = b.getField(f); if (fld && fld instanceof Blockly.FieldDropdown) { try { fld.getOptions(false); fld.forceRerender(); } catch (e) {} } }); });
+    ws.getAllBlocks(false).forEach((b) => { ['CLS', 'COLOR', 'POSE', 'HAND', 'FACE'].forEach((f) => { const fld = b.getField(f); if (fld && fld instanceof Blockly.FieldDropdown) { try { fld.getOptions(false); fld.forceRerender(); } catch (e) {} } }); });
     refreshCode();
   }
   let saveT;
@@ -1053,11 +1111,12 @@ is_color_seen('red') / color_x('red') / color_size('red')
     if (!$('#tutorPane').classList.contains('on')) return;
     if (tmode === 'check') {
       const items = tutor.check();
-      tbody.innerHTML = bot(t('tutor_hello')) + items.map((it) => `<div class="chk ${it.lv}"><span class="ic">${ICON[it.lv]}</span><div>${it.html}${it.id ? ` <button class="linkbtn" data-show="${it.id}">${t('tutor_show')}</button>` : ''}${it.action === 'learn' ? ` <button class="linkbtn" data-learn>${t('tutor_open_learn')}</button>` : ''}${it.action === 'learnHand' ? ` <button class="linkbtn" data-learn-hand>${t('tutor_open_learn')}</button>` : ''}${it.action === 'learnPose' ? ` <button class="linkbtn" data-learn-pose>${t('tutor_open_learn')}</button>` : ''}</div></div>`).join('') +
+      tbody.innerHTML = bot(t('tutor_hello')) + items.map((it) => `<div class="chk ${it.lv}"><span class="ic">${ICON[it.lv]}</span><div>${it.html}${it.id ? ` <button class="linkbtn" data-show="${it.id}">${t('tutor_show')}</button>` : ''}${it.action === 'learn' ? ` <button class="linkbtn" data-learn>${t('tutor_open_learn')}</button>` : ''}${it.action === 'learnHand' ? ` <button class="linkbtn" data-learn-hand>${t('tutor_open_learn')}</button>` : ''}${it.action === 'learnFace' ? ` <button class="linkbtn" data-learn-face>${t('tutor_open_learn')}</button>` : ''}${it.action === 'learnPose' ? ` <button class="linkbtn" data-learn-pose>${t('tutor_open_learn')}</button>` : ''}</div></div>`).join('') +
         (lastErr ? `<div class="chk err"><span class="ic">⛔</span><div>${esc(tf('tt_lastError', lastErr))} <button class="linkbtn" data-askerr>${t('tt_error')}</button></div></div>` : '');
       tbody.querySelectorAll('[data-show]').forEach((b) => (b.onclick = () => { const bl = ws.getBlockById(b.dataset.show); if (bl) { glow([bl.id]); bl.select(); } }));
       tbody.querySelectorAll('[data-learn]').forEach((b) => (b.onclick = () => { ensureDefaultClasses(); openLearn('obj'); }));
       tbody.querySelectorAll('[data-learn-hand]').forEach((b) => (b.onclick = () => { ensureDefaultHands(); openLearn('hand'); }));
+      tbody.querySelectorAll('[data-learn-face]').forEach((b) => (b.onclick = () => { ensureDefaultFaces(); openLearn('face'); }));
       tbody.querySelectorAll('[data-learn-pose]').forEach((b) => (b.onclick = () => { ensureDefaultPoses(); openLearn('pose'); }));
       tbody.querySelectorAll('[data-askerr]').forEach((b) => (b.onclick = () => { setTMode('chat'); askAI('error'); }));
     } else if (tmode === 'explain') {

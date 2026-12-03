@@ -43,6 +43,7 @@ __all__ = [
     "load_learning", "learn_color", "is_learned", "learned_name", "learned_confidence",
     "is_pose", "pose_name", "pose_confidence",
     "is_hand_shape", "hand_shape_name", "hand_shape_confidence",
+    "is_face_seen", "is_face", "face_name", "face_confidence",
     # 리스트
     "list_add", "list_insert", "list_replace", "list_delete", "list_item", "list_length", "list_contains",
     "list_index", "list_sum", "list_average", "list_max", "list_min", "list_items", "list_from_text",
@@ -494,12 +495,15 @@ _MODEL_URLS = {
     "hand": "https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task",
     "object": "https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/int8/1/efficientdet_lite0.tflite",
     "learn": "https://storage.googleapis.com/mediapipe-models/image_embedder/mobilenet_v3_small/float32/1/mobilenet_v3_small.tflite",
+    "face": "https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite",
 }
+_FACE_SIZE, _FACE_PAD = 112, 1.4   # 웹과 같은 얼굴 자르기
 _KNN_K, _CONF_MIN = 7, 60
 _learn_classes = []   # [(name, numpy 배열 N×D)]
 _learn_colors = {}    # name → (hue, hue_range, min_s, min_v)
 _learn_poses = []     # [(name, numpy 배열 N×26)]  자세 학습
 _learn_hands = []     # [(name, numpy 배열 N×42)]  손 모양 학습
+_learn_faces = []     # [(name, numpy 배열 N×D)]  얼굴 학습 (사진 없이 특징 숫자만)
 _POSE_PTS = (0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28)
 _BODY = {"NOSE": 0, "LEFT_SHOULDER": 11, "RIGHT_SHOULDER": 12, "LEFT_ELBOW": 13, "RIGHT_ELBOW": 14,
          "LEFT_WRIST": 15, "RIGHT_WRIST": 16, "LEFT_HIP": 23, "RIGHT_HIP": 24, "LEFT_KNEE": 25,
@@ -533,6 +537,8 @@ class _Camera:
         self.pred = None     # (클래스 이름, 확신도 %, {이름: %})
         self.pose_pred = None  # 자세 학습 결과 (같은 형식)
         self.hand_pred = None  # 손 모양 학습 결과 (같은 형식)
+        self.face = None       # 찾은 얼굴 상자 (x, y, w, h) — 원본 영상 좌표
+        self.face_pred = None  # 얼굴 학습 결과 (같은 형식)
 
     # --- 준비 ---
     def _libs(self):
@@ -565,6 +571,11 @@ class _Camera:
             self.need("hand")
             self.want.add("handl")
             return
+        if mode == "facel":
+            # 얼굴 학습: 얼굴 찾기(face) + 잘라 낸 얼굴의 특징 추출(faceemb)
+            self.need("face")
+            self.want.add("facel")
+            return
         if mode in self.want or self.closed:
             return
         self._libs()
@@ -590,6 +601,12 @@ class _Camera:
                 elif mode == "learn":
                     self.tasks[mode] = vision.ImageEmbedder.create_from_options(
                         vision.ImageEmbedderOptions(base_options=base, running_mode=video, l2_normalize=True, quantize=False))
+                elif mode == "face":
+                    self.tasks[mode] = vision.FaceDetector.create_from_options(
+                        vision.FaceDetectorOptions(base_options=base, running_mode=video, min_detection_confidence=0.5))
+                    self.tasks["faceemb"] = vision.ImageEmbedder.create_from_options(
+                        vision.ImageEmbedderOptions(base_options=mpt.BaseOptions(model_asset_path=self._model("learn")),
+                                                    running_mode=vision.RunningMode.IMAGE, l2_normalize=True, quantize=False))
                 else:
                     self.tasks[mode] = vision.ObjectDetector.create_from_options(
                         vision.ObjectDetectorOptions(base_options=base, running_mode=video,
@@ -619,7 +636,7 @@ class _Camera:
             last_ts = ts
             rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
             image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
-            heavy = [m for m in ("pose", "hand", "object", "learn") if m in self.want]
+            heavy = [m for m in ("pose", "hand", "object", "learn", "face") if m in self.want]
             pick = heavy[turn % len(heavy)] if heavy else None
             turn += 1
             try:
@@ -641,6 +658,26 @@ class _Camera:
                         f = _hand_feature(self.hand[0]) if self.hand else None
                         self.hand_pred = _vec_knn(_learn_hands, f) if f is not None else None
                     self.done.add("hand")
+                elif pick == "face":
+                    r = self.tasks["face"].detect_for_video(image, ts)
+                    if r.detections:
+                        h, w = rgb.shape[:2]
+                        b = max(r.detections, key=lambda d: d.bounding_box.width * d.bounding_box.height).bounding_box
+                        cx, cy = b.origin_x + b.width / 2, b.origin_y + b.height / 2
+                        side = max(b.width, b.height) * _FACE_PAD
+                        x0, y0 = max(0, round(cx - side / 2)), max(0, round(cy - side / 2))
+                        x1, y1 = min(w, round(cx + side / 2)), min(h, round(cy + side / 2))
+                        crop = np.ascontiguousarray(cv2.resize(rgb[y0:y1, x0:x1], (_FACE_SIZE, _FACE_SIZE), interpolation=cv2.INTER_AREA))
+                        e = self.tasks["faceemb"].embed(mp.Image(image_format=mp.ImageFormat.SRGB, data=crop))
+                        self.face = (x0, y0, x1 - x0, y1 - y0)
+                        if e.embeddings and _learn_faces:
+                            f = np.asarray(e.embeddings[0].embedding, dtype=np.float32)
+                            self.face_pred = _vec_knn(_learn_faces, f)
+                        else:
+                            self.face_pred = None
+                    else:
+                        self.face, self.face_pred = None, None
+                    self.done.add("face")
                 elif pick == "learn":
                     r = self.tasks["learn"].embed_for_video(image, ts)
                     if r.embeddings:
@@ -710,6 +747,15 @@ class _Camera:
         if self.pose_pred and self.pose_pred[0]:
             cv2.putText(img, f"pose: {self.pose_pred[0]} {self.pose_pred[1]}%", (10, h - 46), cv2.FONT_HERSHEY_SIMPLEX, 0.9,
                         (12, 65, 194) if self.pose_pred[1] >= _CONF_MIN else (160, 160, 160), 2)
+        if self.face:
+            x, y, bw, bh = self.face
+            x = w - x - bw
+            ok = bool(self.face_pred and self.face_pred[1] >= _CONF_MIN)
+            col = (182, 114, 244) if ok else (230, 230, 230)
+            cv2.rectangle(img, (int(x), int(y)), (int(x + bw), int(y + bh)), col, 3)
+            if self.face_pred and self.face_pred[0]:
+                cv2.putText(img, f"face: {self.face_pred[0]} {self.face_pred[1]}%", (int(x), max(20, int(y) - 8)),
+                            cv2.FONT_HERSHEY_SIMPLEX, 0.8, col, 2)
         for o in self.objects:
             x, y, bw, bh = o["box"]
             x = w - x - bw
@@ -933,7 +979,19 @@ def load_learning(path):
             _learn_hands.append((c["name"], np.stack(rows)))
     if len(_learn_hands) < 2:
         _learn_hands.clear()
-    print(f"학습 파일을 불러왔습니다: 사물 {len(_learn_classes)}개, 색 {len(data.get('colors', []))}개, 자세 {len(_learn_poses)}개, 손 모양 {len(_learn_hands)}개")
+    _learn_faces.clear()
+    for c in data.get("faces", []):
+        rows = []
+        for b64 in c.get("samples", []):
+            v = np.frombuffer(base64.b64decode(b64), dtype=np.int8).astype(np.float32) / 127
+            n = float(np.linalg.norm(v)) or 1.0
+            rows.append(v / n)
+        if len(rows) >= 3:
+            _learn_faces.append((c["name"], np.stack(rows)))
+    if len(_learn_faces) < 2:
+        _learn_faces.clear()
+    print(f"학습 파일을 불러왔습니다: 사물 {len(_learn_classes)}개, 색 {len(data.get('colors', []))}개, "
+          f"자세 {len(_learn_poses)}개, 손 모양 {len(_learn_hands)}개, 얼굴 {len(_learn_faces)}명")
 
 
 def learn_color(name, hue, hue_range=14, min_s=0.3, min_v=0.2):
@@ -1055,6 +1113,31 @@ def hand_shape_name():
 def hand_shape_confidence(name):
     _cam.need("handl")
     p = _cam.hand_pred
+    return p[2].get(name, 0) if p else 0
+
+
+def is_face_seen():
+    """카메라에 얼굴이 보이는가?"""
+    _cam.need("facel")
+    return _cam.face is not None
+
+
+def is_face(name):
+    """학습한 얼굴이 name 인가? (확신도 60% 이상) — 얼굴은 이 PC 안에서만 처리"""
+    _cam.need("facel")
+    p = _cam.face_pred
+    return bool(p and p[0] == name and p[1] >= _CONF_MIN)
+
+
+def face_name():
+    _cam.need("facel")
+    p = _cam.face_pred
+    return p[0] if p and p[1] >= _CONF_MIN else ""
+
+
+def face_confidence(name):
+    _cam.need("facel")
+    p = _cam.face_pred
     return p[2].get(name, 0) if p else 0
 
 

@@ -378,6 +378,33 @@
     b_cam_handl_name: ['학습한 손 모양 이름', 'learned hand shape name', '学習した手の形の名前', '学习的手势名称', 'nombre de la forma de mano aprendida'],
     b_cam_handl_conf: ['손 모양 %1 확신도', 'hand shape %1 confidence', '手の形 %1 の確信度', '手势 %1 置信度', 'confianza de forma de mano %1'],
     tt_handl: ['AI 학습 창의 「손 모양 학습」에서 가르친 손 모양입니다. 확신도 60% 이상일 때 참입니다.', 'A hand shape you taught in “Hand shape learning” of the Teach window. True when confidence is 60% or more.', '学習ウィンドウの「手の形の学習」で教えた手の形です。確信度 60% 以上で真。', '在训练窗口“手势学习”中教过的手势。置信度 60% 以上时为真。', 'Una forma de mano enseñada en «Aprender formas de mano». Verdadero con confianza ≥ 60%.'],
+    /* ---------- 얼굴 학습 ---------- */
+    cam_m_facel: ['학습한 얼굴', 'Learned faces', '学習した顔', '学习的人脸', 'Caras aprendidas'],
+    learn_face_btn: ['🙂 얼굴 학습하기', '🙂 Teach faces', '🙂 顔を教える', '🙂 训练人脸', '🙂 Enseñar caras'],
+    learn_tab_face: ['얼굴 학습', 'Face learning', '顔の学習', '人脸学习', 'Aprender caras'],
+    learn_face_help: ['사람마다 이름을 정하고, 그 사람이 카메라 앞에 서서 「누르고 있기」를 누르면 얼굴이 모입니다. 고개를 조금씩 돌리고, 가까이·멀리 움직이며 한 사람당 20~40개 모으세요. 2명 이상에 3개 이상씩 모으면 바로 누구인지 알아봐요. 처음 보는 사람도 가장 닮은 사람으로 답하니, 「모르는 사람」을 따로 가르치면 더 정확해요.',
+      'Name each person, then have that person stand in front of the camera while you hold the button to collect their face. Turn the head a little and move closer/farther — 20–40 samples per person works well. Once 2 or more people have 3+ samples each, it recognizes them right away. It answers with the most similar person even for strangers, so teaching an “Unknown person” class makes it more accurate.',
+      '人ごとに名前を決め、その人がカメラの前に立って「押し続ける」を押すと顔が集まります。少しずつ顔の向きを変え、近づいたり離れたりしながら1人20〜40個集めましょう。2人以上に3個以上ずつ集めると、すぐに誰かを見分けます。初めての人も一番似た人で答えるので、「知らない人」を別に教えるとより正確になります。',
+      '为每个人起名字，让这个人站在摄像头前并按住按钮即可收集人脸。稍微转动头部、靠近或远离，每人收集 20~40 个效果较好。2 个以上的人各收集 3 个以上后就能马上识别是谁。对陌生人也会回答最像的人，所以另外训练一个“陌生人”类别会更准确。',
+      'Pon un nombre a cada persona y pide que se ponga frente a la cámara mientras mantienes el botón para recoger su cara. Gira un poco la cabeza y acércate/aléjate: 20–40 muestras por persona funcionan bien. Con 2 o más personas de 3+ muestras cada una, las reconoce enseguida. Incluso a desconocidos los asigna a la persona más parecida, así que enseñar una clase «Desconocido» lo hace más preciso.'],
+    learn_face_privacy: ['🔒 얼굴은 이 PC 안에서만 처리돼요. 사진은 저장하지 않고 특징 숫자만 저장하며, 어디에도 보내지 않습니다. 다른 사람의 얼굴은 꼭 허락을 받고 학습하세요.',
+      '🔒 Faces are processed only on this PC. No photos are saved — only feature numbers — and nothing is sent anywhere. Always ask permission before teaching someone else’s face.',
+      '🔒 顔はこの PC の中だけで処理されます。写真は保存せず特徴の数値だけを保存し、どこにも送りません。他の人の顔は必ず許可をもらってから学習しましょう。',
+      '🔒 人脸只在这台电脑上处理。不保存照片，只保存特征数字，也不会发送到任何地方。学习别人的脸之前一定要先征得同意。',
+      '🔒 Las caras se procesan solo en este PC. No se guardan fotos, solo números de características, y nada se envía a ningún sitio. Pide siempre permiso antes de enseñar la cara de otra persona.'],
+    learn_face_default: ['사람', 'Person', '人', '人', 'Persona'],
+    learn_add_face: ['＋ 사람 추가', '＋ Add person', '＋ 人を追加', '＋ 添加人', '＋ Añadir persona'],
+    learn_face_hold: ['🙂 누르고 있기', '🙂 Hold to collect', '🙂 押し続ける', '🙂 按住收集', '🙂 Mantén para recoger'],
+    learn_face_clear: ['모은 것 지우기', 'Clear samples', 'サンプルを消す', '清除样本', 'Borrar muestras'],
+    learn_face_delete: ['사람 삭제', 'Delete person', '人を削除', '删除此人', 'Eliminar persona'],
+    learn_face_need: ['2명 이상에 3개 이상씩 얼굴을 모으면 알아볼 수 있어요.', 'Collect 3+ face samples for 2 or more people to recognize them.', '2人以上に3個以上ずつ顔を集めると見分けられます。', '为 2 个以上的人各收集 3 个以上的人脸后即可识别。', 'Recoge 3+ muestras de cara de 2 o más personas para reconocerlas.'],
+    learn_face_ready: ['얼굴을 알아보는 중 — 블록에서 바로 쓸 수 있어요', 'Recognizing faces — ready to use in blocks', '顔を見分けています — ブロックですぐ使えます', '正在识别人脸 — 可以直接在积木中使用', 'Reconociendo caras — listo para usar en bloques'],
+    learn_face_none: ['얼굴이 보이지 않아요. 카메라를 정면으로 보고, 밝은 곳에서 해 보세요.', 'No face found. Look straight at the camera in a bright place.', '顔が見つかりません。明るい場所でカメラを正面から見てください。', '没有找到人脸。请在明亮的地方正对摄像头。', 'No se ve ninguna cara. Mira de frente a la cámara en un lugar con luz.'],
+    b_cam_face_seen: ['얼굴이 보이는가?', 'face seen?', '顔が見えている？', '看到人脸？', '¿se ve una cara?'],
+    b_cam_face_is: ['학습한 얼굴이 %1 인가?', 'learned face is %1 ?', '学習した顔が %1 ？', '学习的人脸是 %1？', '¿cara aprendida es %1?'],
+    b_cam_face_name: ['학습한 얼굴 이름', 'learned face name', '学習した顔の名前', '学习的人脸名称', 'nombre de la cara aprendida'],
+    b_cam_face_conf: ['얼굴 %1 확신도', 'face %1 confidence', '顔 %1 の確信度', '人脸 %1 置信度', 'confianza de cara %1'],
+    tt_face: ['AI 학습 창의 「얼굴 학습」에서 가르친 사람의 얼굴입니다. 확신도 60% 이상일 때 참입니다. 얼굴은 이 PC 안에서만 처리돼요.', 'A face you taught in “Face learning” of the Teach window. True when confidence is 60% or more. Faces are processed only on this PC.', 'AI 学習ウィンドウの「顔の学習」で教えた人の顔です。確信度 60% 以上で真になります。顔はこの PC の中だけで処理されます。', '在 AI 训练窗口的“人脸学习”中教过的人脸。置信度达到 60% 以上时为真。人脸只在这台电脑上处理。', 'Una cara enseñada en «Aprender caras» de la ventana de la IA. Verdadero cuando la confianza es del 60% o más. Las caras se procesan solo en este PC.'],
     /* ---------- 자세 학습 ---------- */
     cam_m_posel: ['학습한 자세', 'Learned poses', '学習したポーズ', '学习的姿势', 'Posturas aprendidas'],
     learn_pose_btn: ['🤸 자세 학습하기', '🤸 Teach poses', '🤸 ポーズを教える', '🤸 训练姿势', '🤸 Enseñar posturas'],
@@ -457,6 +484,14 @@
 <li>블록의 색 목록에 <b>★ 형광 연두</b>가 생깁니다. <code>[★ 형광 연두] 색의 x 위치</code> 로 공을 따라가는 로봇을 만들어 보세요.</li>
 </ol>
 <p class="tip">💡 흰색·검정·회색은 "색깔"이 없어서 학습이 어렵습니다. 선명한 색일수록 잘 찾고, 조명이 바뀌면 다시 학습하세요.</p>
+<h4>🙂 얼굴 학습 — 4단계</h4>
+<ol>
+<li><b>사람 정하기</b> — 「사람 추가」로 이름을 만듭니다. 처음 보는 사람도 가장 닮은 사람으로 답하므로 <b>모르는 사람</b> 클래스(여러 사람의 얼굴)를 두면 좋아요.</li>
+<li><b>얼굴 모으기</b> — 그 사람이 카메라 앞에 서고 <b>누르고 있기</b>를 누릅니다. 분홍 네모가 얼굴을 잡으면 모입니다. 고개를 돌리고, 웃고, 가까이·멀리 움직이며 20~40개.</li>
+<li><b>시험하기</b> — 확신도 막대가 맞게 올라가는지 봅니다. 안경·모자·조명이 바뀌면 그 상태로 더 모으세요.</li>
+<li><b>블록으로 쓰기</b> — <code>학습한 얼굴이 [민수] 인가?</code> 로 "민수가 오면 인사하는 로봇"을 만듭니다.</li>
+</ol>
+<p>🔒 얼굴 사진은 저장되지 않고 <b>특징 숫자</b>만 저장돼요. 다른 사람의 얼굴은 꼭 허락을 받고 학습하세요.</p>
 <h4>🤖 예제 아이디어</h4>
 <ul>
 <li><b>분류 로봇</b>: <code>학습한 사물이 [빨간 컵] 이 될 때</code> → 포트 1 모터 시계방향 1초, <code>[파란 공]</code> 이면 반시계방향</li>
@@ -485,6 +520,14 @@
 <li><b>★ neon green</b> appears in the color lists of the blocks. Try <code>color [★ neon green] x</code> to build a ball-following robot.</li>
 </ol>
 <p class="tip">💡 White, black and gray have no hue, so they are hard to learn. Vivid colors work best; teach again when the lighting changes.</p>
+<h4>🙂 Face learning — 4 steps</h4>
+<ol>
+<li><b>Add people</b> — create a name with “Add person”. Strangers are answered as the most similar person, so an <b>Unknown person</b> class (several other faces) helps.</li>
+<li><b>Collect faces</b> — the person stands in front of the camera while you <b>hold</b> the button. Samples are taken while the pink box finds the face. Turn the head, smile, move closer/farther: 20–40 samples.</li>
+<li><b>Test</b> — check that the confidence bar goes to the right person. If glasses, hats or lighting change, collect more in that state.</li>
+<li><b>Use blocks</b> — <code>learned face is [Minsu] ?</code> makes a “robot that greets Minsu”.</li>
+</ol>
+<p>🔒 Face photos are never saved — only <b>feature numbers</b>. Always ask permission before teaching someone else’s face.</p>
 <h4>🤖 Project ideas</h4>
 <ul>
 <li><b>Sorting robot</b>: <code>when learned object is [red cup]</code> → port 1 motor clockwise 1 s; <code>[blue ball]</code> → counterclockwise</li>
@@ -513,6 +556,14 @@
 <li>ブロックの色リストに <b>★ 蛍光グリーン</b> が出ます。<code>[★ 蛍光グリーン] 色の x</code> でボールを追うロボットを作ろう。</li>
 </ol>
 <p class="tip">💡 白・黒・灰色は色味がないので学習しにくいです。鮮やかな色ほどよく見つかります。明るさが変わったら学習し直しましょう。</p>
+<h4>🙂 顔の学習 — 4 ステップ</h4>
+<ol>
+<li><b>人を決める</b> — 「人を追加」で名前を作ります。初めての人も一番似た人で答えるので、<b>知らない人</b>クラス（いろいろな人の顔）があると良いです。</li>
+<li><b>顔を集める</b> — その人がカメラの前に立ち、<b>押し続ける</b>を押します。ピンクの四角が顔をとらえている間に集まります。顔の向きを変え、笑い、近づいたり離れたりして 20〜40 個。</li>
+<li><b>試す</b> — 確信度のバーが正しく上がるか確かめます。メガネ・帽子・明るさが変わったら、その状態でも集めましょう。</li>
+<li><b>ブロックで使う</b> — <code>学習した顔が [ミンス] ？</code> で「ミンスが来たらあいさつするロボット」を作ります。</li>
+</ol>
+<p>🔒 顔の写真は保存されず、<b>特徴の数値</b>だけが保存されます。他の人の顔は必ず許可をもらってから学習しましょう。</p>
 <h4>🤖 作品アイデア</h4>
 <ul>
 <li><b>仕分けロボット</b>：<code>学習した物が [赤いコップ] になったとき</code> → モーター時計回り 1 秒、<code>[青いボール]</code> なら反時計回り</li>
@@ -541,6 +592,14 @@
 <li>积木的颜色列表里会出现 <b>★ 荧光绿</b>。试试用 <code>[★ 荧光绿] 色的 x</code> 做追球机器人。</li>
 </ol>
 <p class="tip">💡 白、黑、灰没有色相，很难学习。越鲜艳越好找；光线变化后请重新学习。</p>
+<h4>🙂 人脸学习 — 4 步</h4>
+<ol>
+<li><b>添加人</b> — 用“添加人”创建名字。对陌生人也会回答最像的人，所以最好加一个<b>陌生人</b>类别（多个人的脸）。</li>
+<li><b>收集人脸</b> — 让这个人站在摄像头前，<b>按住</b>按钮。粉色方框框住人脸时就会收集。转动头部、微笑、靠近或远离，收集 20~40 个。</li>
+<li><b>测试</b> — 看置信度条是否指向正确的人。如果眼镜、帽子或光线变化，就在那种状态下多收集一些。</li>
+<li><b>用积木</b> — 用 <code>学习的人脸是 [敏洙]？</code> 做一个“敏洙来了就打招呼的机器人”。</li>
+</ol>
+<p>🔒 不会保存人脸照片，只保存<b>特征数字</b>。学习别人的脸之前一定要先征得同意。</p>
 <h4>🤖 作品创意</h4>
 <ul>
 <li><b>分拣机器人</b>：<code>当 学习的物体是 [红杯子]</code> → 马达顺时针 1 秒，<code>[蓝球]</code> 则逆时针</li>
@@ -569,6 +628,14 @@
 <li><b>★ verde neón</b> aparece en las listas de color. Prueba <code>x del color [★ verde neón]</code> para un robot que sigue una pelota.</li>
 </ol>
 <p class="tip">💡 Blanco, negro y gris no tienen tono y cuesta aprenderlos. Los colores vivos funcionan mejor; vuelve a enseñar si cambia la luz.</p>
+<h4>🙂 Aprender caras — 4 pasos</h4>
+<ol>
+<li><b>Añade personas</b> — crea un nombre con «Añadir persona». A los desconocidos los asigna a la persona más parecida, así que ayuda una clase <b>Desconocido</b> (varias caras distintas).</li>
+<li><b>Recoge caras</b> — la persona se pone frente a la cámara mientras <b>mantienes</b> el botón. Se recoge mientras el recuadro rosa encuentra la cara. Gira la cabeza, sonríe, acércate/aléjate: 20–40 muestras.</li>
+<li><b>Prueba</b> — comprueba que la barra de confianza va a la persona correcta. Si cambian gafas, gorra o luz, recoge más en ese estado.</li>
+<li><b>Usa bloques</b> — <code>¿cara aprendida es [Minsu]?</code> crea un «robot que saluda a Minsu».</li>
+</ol>
+<p>🔒 Nunca se guardan fotos de caras, solo <b>números de características</b>. Pide siempre permiso antes de enseñar la cara de otra persona.</p>
 <h4>🤖 Ideas de proyectos</h4>
 <ul>
 <li><b>Robot clasificador</b>: <code>cuando ¿objeto aprendido es [taza roja]?</code> → motor horario 1 s; <code>[pelota azul]</code> → antihorario</li>

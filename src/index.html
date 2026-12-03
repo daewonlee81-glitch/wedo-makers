@@ -108,7 +108,7 @@ body.resizing{user-select:none}body.resizing iframe,body.resizing #blockArea{poi
 .learn{background:#fff;border-radius:16px;width:min(1180px,100%);height:min(780px,100%);display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,.3)}
 .learn-head{display:flex;align-items:center;gap:14px;padding:10px 12px 10px 18px;background:#6d28d9;color:#fff}
 .learn-head b{font-size:16px}
-.learn-tabs{display:flex;gap:4px}
+.learn-tabs{display:flex;gap:4px;flex-wrap:wrap}
 .learn-tabs button{border:0;background:rgba(255,255,255,.15);color:#fff;padding:7px 13px;border-radius:9px;font-weight:700}
 .learn-tabs button.on{background:#fff;color:#5b21b6}
 .learn-head .x{border:0;background:rgba(255,255,255,.18);color:#fff;width:30px;height:30px;border-radius:8px;font-size:18px}
@@ -128,6 +128,7 @@ body.resizing{user-select:none}body.resizing iframe,body.resizing #blockArea{poi
 .pbar .pc{text-align:right;font:700 13px "JetBrains Mono",monospace}
 .learn-right{flex:1;overflow:auto;padding:14px 16px}
 .lpane{display:none}.lpane.on{display:block}
+.privacy{font-size:12px;background:#fdf2f8;border:1px solid #fbcfe8;color:#9d174d;border-radius:8px;padding:6px 9px;margin:6px 0}
 .cls{border:1px solid #ddd6fe;border-radius:12px;padding:10px 12px;margin-bottom:10px;background:#fff}
 .cls-top{display:flex;align-items:center;gap:8px}
 .cls-top input{flex:1;font:inherit;font-weight:700;border:1px solid transparent;border-radius:7px;padding:4px 6px}
@@ -492,6 +493,7 @@ input[type=range]{width:100%;accent-color:var(--blue)}
         <button data-ltab="color" data-i18n="learn_tab_color">색 학습</button>
         <button data-ltab="hand" data-i18n="learn_tab_hand">손 모양 학습</button>
         <button data-ltab="pose" data-i18n="learn_tab_pose">자세 학습</button>
+        <button data-ltab="face" data-i18n="learn_tab_face">얼굴 학습</button>
         <button data-ltab="guide" data-i18n="learn_tab_guide">학습 방법 안내</button>
       </div>
       <span class="spacer"></span>
@@ -524,6 +526,17 @@ input[type=range]{width:100%;accent-color:var(--blue)}
           <div id="handList"></div>
           <button class="btn" id="addHand" data-i18n="learn_add_hand">＋ 손 모양 추가</button>
           <div class="train-row"><span id="handInfo" class="muted"></span></div>
+          <div class="learn-io">
+            <button class="btn" data-io="export" data-i18n="learn_export">Python용 학습 파일 저장</button>
+            <button class="btn" data-io="import" data-i18n="learn_import">학습 파일 불러오기</button>
+          </div>
+        </div>
+        <div class="lpane" id="lp-face">
+          <p class="muted" data-i18n="learn_face_help"></p>
+          <p class="privacy" data-i18n="learn_face_privacy"></p>
+          <div id="faceList"></div>
+          <button class="btn" id="addFace" data-i18n="learn_add_face">＋ 사람 추가</button>
+          <div class="train-row"><span id="faceInfo" class="muted"></span></div>
           <div class="learn-io">
             <button class="btn" data-io="export" data-i18n="learn_export">Python용 학습 파일 저장</button>
             <button class="btn" data-io="import" data-i18n="learn_import">학습 파일 불러오기</button>

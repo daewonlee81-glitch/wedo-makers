@@ -25,6 +25,7 @@
     c_var_unset: ['변수 <b>{name}</b>의 값을 읽지만 처음 값을 넣는 블록이 없어요. 시작할 때 <b>{name}를 0로 설정</b>을 넣어 보세요.', 'Variable <b>{name}</b> is read but never set. Add <b>set {name} to 0</b> at the start.', '変数 <b>{name}</b> を読んでいますが、最初に値を入れていません。最初に <b>{name} を 0 にする</b> を入れよう。', '读取了变量 <b>{name}</b>，但从未给它赋初值。在开始处加上<b>将 {name} 设为 0</b>。', 'Lees la variable <b>{name}</b> pero nunca le das valor. Añade <b>fijar {name} a 0</b> al principio.'],
     c_power_range: ['모터 파워는 0~100 사이여야 해요. 지금 <b>{v}</b>이 들어 있어요.', 'Motor power must be between 0 and 100 — it is <b>{v}</b> now.', 'モーターのパワーは 0〜100 です。いまは <b>{v}</b> です。', '马达功率应在 0~100 之间，现在是 <b>{v}</b>。', 'La potencia debe estar entre 0 y 100; ahora es <b>{v}</b>.'],
     c_hand_untrained: ['<b>학습한 손 모양</b> 블록을 쓰는데 아직 손 모양을 모으지 않았어요. AI 학습 창의 <b>손 모양 학습</b>에서 모양 2개 이상에 3개 이상씩 모으세요.', 'You use <b>learned hand shape</b> blocks but no shapes are collected yet. In <b>Hand shape learning</b> of the Teach window, collect 3+ samples in 2 or more shapes.', '<b>学習した手の形</b>ブロックを使っていますが、まだ手の形を集めていません。学習ウィンドウの<b>手の形の学習</b>で2つ以上の形に3個以上ずつ集めよう。', '使用了<b>学习的手势</b>积木，但还没有收集手势。请在训练窗口的<b>手势学习</b>中为 2 个以上的手势各收集 3 个以上。', 'Usas bloques de <b>forma de mano aprendida</b> pero aún no hay formas. En <b>Aprender formas de mano</b>, reúne 3+ muestras en 2 o más formas.'],
+    c_face_untrained: ['<b>학습한 얼굴</b> 블록을 쓰는데 아직 얼굴을 모으지 않았어요. AI 학습 창의 <b>얼굴 학습</b>에서 2명 이상에 3개 이상씩 모아 주세요.', 'You use <b>learned face</b> blocks but haven’t collected faces yet. In <b>Face learning</b> of the Teach window, collect 3+ samples for 2 or more people.', '<b>学習した顔</b>ブロックを使っていますが、まだ顔を集めていません。AI 学習ウィンドウの<b>顔の学習</b>で 2 人以上に 3 個以上ずつ集めてください。', '使用了<b>学习的人脸</b>积木，但还没有收集人脸。请在 AI 训练窗口的<b>人脸学习</b>中为 2 个以上的人各收集 3 个以上。', 'Usas bloques de <b>cara aprendida</b> pero aún no has recogido caras. En <b>Aprender caras</b> de la ventana de la IA, recoge 3+ muestras de 2 o más personas.'],
     c_pose_untrained: ['<b>학습한 자세</b> 블록을 쓰는데 아직 자세를 모으지 않았어요. AI 학습 창의 <b>자세 학습</b>에서 자세 2개 이상에 3개 이상씩 모으세요.', 'You use <b>learned pose</b> blocks but no poses are collected yet. In <b>Pose learning</b> of the Teach window, collect 3+ samples in 2 or more poses.', '<b>学習したポーズ</b>ブロックを使っていますが、まだポーズを集めていません。学習ウィンドウの<b>ポーズの学習</b>で2つ以上のポーズに3個以上ずつ集めよう。', '使用了<b>学习的姿势</b>积木，但还没有收集姿势。请在训练窗口的<b>姿势学习</b>中为 2 个以上的姿势各收集 3 个以上。', 'Usas bloques de <b>postura aprendida</b> pero aún no hay posturas. En <b>Aprender posturas</b>, reúne 3+ muestras en 2 o más posturas.'],
     c_learn_untrained: ['<b>학습한 사물</b> 블록을 쓰는데 아직 학습시키지 않았어요. AI 학습 창에서 사진을 모으고 <b>학습시키기</b>를 누르세요.', 'You use <b>learned object</b> blocks but nothing is trained yet. Collect photos in the Teach window and press <b>Train</b>.', '<b>学習した物</b>ブロックを使っていますが、まだ学習していません。学習ウィンドウで写真を集めて<b>学習させる</b>を押そう。', '使用了<b>学习的物体</b>积木，但还没有训练。请在训练窗口收集照片并按<b>开始训练</b>。', 'Usas bloques de <b>objeto aprendido</b> pero aún no hay entrenamiento. Reúne fotos y pulsa <b>Entrenar</b>.'],
     c_learn_no_bg: ['학습한 클래스에 <b>배경(아무것도 없음)</b>이 없어요. 물건이 없을 때도 AI가 아무 클래스나 고를 수 있어요. 배경 사진도 학습시켜 보세요.', 'There is no <b>Background (nothing)</b> class with photos. Without it the AI must pick some class even when nothing is there.', '<b>背景（なにもない）</b>クラスに写真がありません。物がないときも AI はどれかを選んでしまいます。', '<b>背景（什么都没有）</b>类别没有照片。没有物体时 AI 也会随便选一个类别。', 'No hay fotos en la clase <b>Fondo (nada)</b>. Sin ella, la IA elegirá alguna clase aunque no haya nada.'],
@@ -105,7 +106,7 @@
 
   const CAT_BY_PREFIX = [
     [/^wedo_when_/, 'event', 'cat_event'], [/^wedo_motor_/, 'motor', 'cat_motor'], [/^wedo_light_/, 'light', 'cat_light'],
-    [/^wedo_sound_/, 'sound', 'cat_sound'], [/^wedo_cam_(learned|pose|handl)_/, 'learn', 'cat_cam'], [/^wedo_cam_/, 'cam', 'cat_cam'],
+    [/^wedo_sound_/, 'sound', 'cat_sound'], [/^wedo_cam_(learned|pose|handl|face)_/, 'learn', 'cat_cam'], [/^wedo_cam_/, 'cam', 'cat_cam'],
     [/^wedo_(distance|tilt|button|key_pressed|timer|reset_timer)/, 'sensor', 'cat_sensor'],
     [/^(wedo_wait|wedo_forever|wedo_stop|controls_)/, 'control', 'cat_control'],
     [/^(math_|logic_|text)/, 'op', 'cat_op'], [/^variables_|^math_change/, 'var', 'cat_var'], [/^wedo_list_/, 'list', 'cat_list'], [/^wedo_print/, 'out', 'cat_out']
@@ -156,6 +157,7 @@
           out.push({ lv: 'tip', html: t('c_learn_no_bg'), action: 'learn' });
       }
       if ([...types].some((x) => /^wedo_cam_handl_/.test(x)) && !cam.handReady()) out.push({ lv: 'err', html: t('c_hand_untrained'), action: 'learnHand' });
+      if ([...types].some((x) => /^wedo_cam_face_(is|name|conf)$/.test(x)) && !cam.faceReady()) out.push({ lv: 'err', html: t('c_face_untrained'), action: 'learnFace' });
       if ([...types].some((x) => /^wedo_cam_pose_/.test(x)) && !cam.poseReady()) out.push({ lv: 'err', html: t('c_pose_untrained'), action: 'learnPose' });
       if ([...types].some((x) => window.WEDO_CAM.CAM_MODE[x]) && !window.isSecureContext) out.push({ lv: 'err', html: t('c_cam_https') });
       // 허브 장치
