@@ -140,7 +140,7 @@ class _Hub:
             return
         dtype = self.ports.get(data[1])
         if dtype == DEV_DISTANCE:
-            self.distance = data[2] * 10
+            self.distance = min(100, data[2])  # 센서가 0~100 (10 단위) 백분율로 보냄
         elif dtype == DEV_TILT and len(data) >= 4:
             self.tilt_x, self.tilt_y = data[2], data[3]
 

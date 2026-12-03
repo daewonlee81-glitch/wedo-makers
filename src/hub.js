@@ -114,7 +114,8 @@
       if (dv.byteLength < 3) return;
       const port = dv.getUint8(1);
       const type = this.state.ports[port];
-      if (type === DEV.DISTANCE) this.state.distance = dv.getUint8(2) * 10;
+      // 거리 센서는 백분율 단위로 0~100 (10 단위, 11단계)을 보낸다 — 그대로 쓴다
+      if (type === DEV.DISTANCE) this.state.distance = Math.min(100, dv.getUint8(2));
       else if (type === DEV.TILT && dv.byteLength >= 4) { this.state.tiltX = dv.getUint8(2); this.state.tiltY = dv.getUint8(3); }
       this.emit();
     }
