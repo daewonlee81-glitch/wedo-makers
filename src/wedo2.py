@@ -42,6 +42,7 @@ __all__ = [
     # AI 학습
     "load_learning", "learn_color", "is_learned", "learned_name", "learned_confidence",
     "is_pose", "pose_name", "pose_confidence",
+    "is_hand_shape", "hand_shape_name", "hand_shape_confidence",
     # 리스트
     "list_add", "list_insert", "list_replace", "list_delete", "list_item", "list_length", "list_contains",
     "list_index", "list_sum", "list_average", "list_max", "list_min", "list_items", "list_from_text",
@@ -498,6 +499,7 @@ _KNN_K, _CONF_MIN = 7, 60
 _learn_classes = []   # [(name, numpy 배열 N×D)]
 _learn_colors = {}    # name → (hue, hue_range, min_s, min_v)
 _learn_poses = []     # [(name, numpy 배열 N×26)]  자세 학습
+_learn_hands = []     # [(name, numpy 배열 N×42)]  손 모양 학습
 _POSE_PTS = (0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28)
 _BODY = {"NOSE": 0, "LEFT_SHOULDER": 11, "RIGHT_SHOULDER": 12, "LEFT_ELBOW": 13, "RIGHT_ELBOW": 14,
          "LEFT_WRIST": 15, "RIGHT_WRIST": 16, "LEFT_HIP": 23, "RIGHT_HIP": 24, "LEFT_KNEE": 25,
@@ -530,6 +532,7 @@ class _Camera:
         self.done = set()   # 한 번 이상 처리된 기능
         self.pred = None     # (클래스 이름, 확신도 %, {이름: %})
         self.pose_pred = None  # 자세 학습 결과 (같은 형식)
+        self.hand_pred = None  # 손 모양 학습 결과 (같은 형식)
 
     # --- 준비 ---
     def _libs(self):
@@ -556,6 +559,11 @@ class _Camera:
             # 자세 학습은 스켈레톤 모델을 같이 씀
             self.need("pose")
             self.want.add("posel")
+            return
+        if mode == "handl":
+            # 손 모양 학습은 손 모델을 같이 씀
+            self.need("hand")
+            self.want.add("handl")
             return
         if mode in self.want or self.closed:
             return
@@ -629,6 +637,9 @@ class _Camera:
                         self.hand = (r.hand_landmarks[0], g)
                     else:
                         self.hand = None
+                    if "handl" in self.want:
+                        f = _hand_feature(self.hand[0]) if self.hand else None
+                        self.hand_pred = _vec_knn(_learn_hands, f) if f is not None else None
                     self.done.add("hand")
                 elif pick == "learn":
                     r = self.tasks["learn"].embed_for_video(image, ts)
@@ -693,6 +704,9 @@ class _Camera:
         if self.pred and self.pred[0]:
             cv2.putText(img, f"{self.pred[0]} {self.pred[1]}%", (10, h - 16), cv2.FONT_HERSHEY_SIMPLEX, 0.9,
                         (237, 58, 124) if self.pred[1] >= _CONF_MIN else (160, 160, 160), 2)
+        if self.hand_pred and self.hand_pred[0]:
+            cv2.putText(img, f"hand: {self.hand_pred[0]} {self.hand_pred[1]}%", (10, h - 76), cv2.FONT_HERSHEY_SIMPLEX, 0.9,
+                        (136, 148, 13) if self.hand_pred[1] >= _CONF_MIN else (160, 160, 160), 2)
         if self.pose_pred and self.pose_pred[0]:
             cv2.putText(img, f"pose: {self.pose_pred[0]} {self.pose_pred[1]}%", (10, h - 46), cv2.FONT_HERSHEY_SIMPLEX, 0.9,
                         (12, 65, 194) if self.pose_pred[1] >= _CONF_MIN else (160, 160, 160), 2)
@@ -912,7 +926,14 @@ def load_learning(path):
             _learn_poses.append((c["name"], np.stack(rows)))
     if len(_learn_poses) < 2:
         _learn_poses.clear()   # 웹과 같이: 자세 2개 이상에 3개 이상씩 있어야 알아봄
-    print(f"학습 파일을 불러왔습니다: 사물 {len(_learn_classes)}개, 색 {len(data.get('colors', []))}개, 자세 {len(_learn_poses)}개")
+    _learn_hands.clear()
+    for c in data.get("hands", []):
+        rows = [np.asarray(v, dtype=np.float32) for v in c.get("samples", []) if len(v) == 42]
+        if len(rows) >= 3:
+            _learn_hands.append((c["name"], np.stack(rows)))
+    if len(_learn_hands) < 2:
+        _learn_hands.clear()
+    print(f"학습 파일을 불러왔습니다: 사물 {len(_learn_classes)}개, 색 {len(data.get('colors', []))}개, 자세 {len(_learn_poses)}개, 손 모양 {len(_learn_hands)}개")
 
 
 def learn_color(name, hue, hue_range=14, min_s=0.3, min_v=0.2):
@@ -961,7 +982,25 @@ def _pose_feature(lm):
     return f
 
 
+def _hand_feature(lm):
+    """손 관절 21개 → 손 모양 특징 42개 (웹과 같은 계산). 손목이 원점, 손목~가운뎃손가락 뿌리 길이가 1."""
+    import numpy as np
+    if lm is None or len(lm) < 21:
+        return None
+    w, m = lm[0], lm[9]
+    sc = max(((m.x - w.x) ** 2 + (m.y - w.y) ** 2) ** 0.5, 0.01)
+    f = np.zeros(42, dtype=np.float32)
+    for i in range(21):
+        f[2 * i] = min(4, max(-4, -(lm[i].x - w.x) / sc))
+        f[2 * i + 1] = min(4, max(-4, (lm[i].y - w.y) / sc))
+    return f
+
+
 def _pose_knn(f):
+    return _vec_knn(_learn_poses, f)
+
+
+def _vec_knn(_learn_poses, f):
     import numpy as np
     if not _learn_poses:
         return None
@@ -997,6 +1036,25 @@ def pose_name():
 def pose_confidence(name):
     _cam.need("posel")
     p = _cam.pose_pred
+    return p[2].get(name, 0) if p else 0
+
+
+def is_hand_shape(name):
+    """학습한 손 모양이 name 인가? (확신도 60% 이상)"""
+    _cam.need("handl")
+    p = _cam.hand_pred
+    return bool(p and p[0] == name and p[1] >= _CONF_MIN)
+
+
+def hand_shape_name():
+    _cam.need("handl")
+    p = _cam.hand_pred
+    return p[0] if p and p[1] >= _CONF_MIN else ""
+
+
+def hand_shape_confidence(name):
+    _cam.need("handl")
+    p = _cam.hand_pred
     return p[2].get(name, 0) if p else 0
 
 

@@ -54,6 +54,15 @@
     });
     return f;
   }
+  // 손 모양 학습: 손 관절 21개를 손목 기준 · 손목~가운뎃손가락 뿌리 길이 1 로 맞춘 X·Y 42개
+  function handFeature(lm) {
+    if (!lm || lm.length < 21) return null;
+    const w = lm[0], m = lm[9];
+    const sc = Math.max(Math.hypot(m.x - w.x, m.y - w.y), 0.01);
+    const f = new Float32Array(42);
+    for (let i = 0; i < 21; i++) { f[i * 2] = clamp(-(lm[i].x - w.x) / sc, -4, 4); f[i * 2 + 1] = clamp((lm[i].y - w.y) / sc, -4, 4); }
+    return f;
+  }
   const POSE_LINES = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [11, 23], [12, 24], [23, 24], [23, 25], [25, 27], [24, 26], [26, 28], [0, 11], [0, 12]];
   const HAND_LINES = [[0, 1], [1, 2], [2, 3], [3, 4], [0, 5], [5, 6], [6, 7], [7, 8], [5, 9], [9, 10], [10, 11], [11, 12], [9, 13], [13, 14], [14, 15], [15, 16], [13, 17], [17, 18], [18, 19], [19, 20], [0, 17]];
   // HSV 범위 (H 0~360, S·V 0~1)
@@ -86,7 +95,7 @@
       this.video = document.createElement('video');
       this.video.playsInline = true; this.video.muted = true;
       this.stream = null; this.running = false;
-      this.want = { pose: false, hand: false, object: false, color: false, learn: false, posel: false };
+      this.want = { pose: false, hand: false, object: false, color: false, learn: false, posel: false, handl: false };
       // 학습: 사물(클래스별 특징 벡터) · 색(HSV 범위)
       this.classes = []; // { id, name, samples: [Float32Array], thumbs: [dataURL] }
       this.learnedColors = []; // { id, name, h, hr, smin, vmin, rgb }
@@ -97,6 +106,8 @@
       this.poseClasses = [];
       this.posePred = null; // { top, conf, scores }
       this.poseRecId = null; // 모으는 중인 자세 클래스
+      // 손 모양 학습 (자세 학습과 같은 방식)
+      this.handClasses = []; this.handPred = null; this.handRecId = null;
       this._thumb = document.createElement('canvas'); this._thumb.width = 64; this._thumb.height = 48;
       this.tasks = {}; this.loading = {}; this.errors = {};
       this.vision = null; this.fileset = null;
@@ -153,7 +164,7 @@
     async enable(mode, on = true) {
       this.want[mode] = on;
       this._emit();
-      const tk = mode === 'posel' ? 'pose' : mode; // 자세 학습은 스켈레톤 모델을 같이 씀
+      const tk = mode === 'posel' ? 'pose' : mode === 'handl' ? 'hand' : mode; // 자세 학습은 스켈레톤, 손 모양 학습은 손 모델을 같이 씀
       if (!on || mode === 'color' || this.tasks[tk]) return;
       if (this.loading[tk]) return this.loading[tk];
       this.loading[tk] = (async () => {
@@ -179,10 +190,10 @@
       })();
       return this.loading[tk];
     }
-    isReady(mode) { return mode === 'color' ? this.on : !!(this.on && this.tasks[mode === 'posel' ? 'pose' : mode]); }
+    isReady(mode) { return mode === 'color' ? this.on : !!(this.on && this.tasks[mode === 'posel' ? 'pose' : mode === 'handl' ? 'hand' : mode]); }
     status(mode) {
       if (this.errors[mode]) return 'error';
-      if (this.loading[mode === 'posel' ? 'pose' : mode]) return 'loading';
+      if (this.loading[mode === 'posel' ? 'pose' : mode === 'handl' ? 'hand' : mode]) return 'loading';
       if (!this.want[mode]) return 'off';
       return this.isReady(mode) ? 'ready' : 'loading';
     }
@@ -197,7 +208,7 @@
         const ts = Math.max(this._lastTs + 1, Math.round(now));
         this._lastTs = ts;
         // 무거운 모델은 번갈아 돌려 화면이 끊기지 않게 한다
-        const heavy = ['pose', 'hand', 'object', 'learn'].filter((m) => (this.want[m] || (m === 'pose' && this.want.posel)) && this.tasks[m]);
+        const heavy = ['pose', 'hand', 'object', 'learn'].filter((m) => (this.want[m] || (m === 'pose' && this.want.posel) || (m === 'hand' && this.want.handl)) && this.tasks[m]);
         const pick = heavy.length ? heavy[this._turn++ % heavy.length] : null;
         try {
           if (pick === 'pose') {
@@ -207,6 +218,7 @@
           if (pick === 'hand') {
             const r = this.tasks.hand.recognizeForVideo(v, ts);
             this.hand = r.landmarks && r.landmarks[0] ? { lm: r.landmarks[0], gesture: (r.gestures && r.gestures[0] && r.gestures[0][0] && r.gestures[0][0].categoryName) || 'None' } : null;
+            if (this.want.handl) this._handLearn();
           }
           if (pick === 'learn') {
             const r = this.tasks.learn.embedForVideo(v, ts);
@@ -225,7 +237,8 @@
         } catch (e) { /* 프레임 하나 실패는 무시 */ }
         if (!this.want.pose && !this.want.posel) this.pose = null;
         if (!this.want.posel) this.posePred = null;
-        if (!this.want.hand) this.hand = null;
+        if (!this.want.hand && !this.want.handl) this.hand = null;
+        if (!this.want.handl) this.handPred = null;
         if (!this.want.object) this.objects = [];
         if (!this.want.learn) this.pred = null;
         if (this.want.color || this.learnedColors.length) this._colors(); else this.colors = {};
@@ -299,6 +312,15 @@
           const tw = ctx.measureText(label).width + 14;
           ctx.fillStyle = this.posePred.conf >= CONF_MIN ? 'rgba(194,65,12,.9)' : 'rgba(60,60,70,.7)';
           ctx.fillRect(8, H - 64, tw, 26); ctx.fillStyle = '#fff'; ctx.fillText(label, 15, H - 45);
+        }
+      }
+      if (this.handPred && this.handPred.top) {
+        const c = this.handClasses.find((q) => q.id === this.handPred.top);
+        if (c) {
+          const label = `🖐 ${c.name} ${this.handPred.conf}%`;
+          const tw = ctx.measureText(label).width + 14;
+          ctx.fillStyle = this.handPred.conf >= CONF_MIN ? 'rgba(13,148,136,.9)' : 'rgba(60,60,70,.7)';
+          ctx.fillRect(8, H - 94, tw, 26); ctx.fillStyle = '#fff'; ctx.fillText(label, 15, H - 75);
         }
       }
       this.objects.forEach((o) => {
@@ -448,6 +470,42 @@
     }
     poseConf(id) { return this.posePred && this.posePred.scores[id] !== undefined ? this.posePred.scores[id] : 0; }
 
+    /* --- 손 모양 학습 (손 관절 위치 + 최근접 이웃) --- */
+    addHandClass(name) { const c = { id: newId('h'), name, samples: [] }; this.handClasses.push(c); this._changed(); return c; }
+    renameHandClass(id, name) { const c = this.handClasses.find((q) => q.id === id); if (c) { c.name = name; this._changed(); } }
+    removeHandClass(id) { this.handClasses = this.handClasses.filter((q) => q.id !== id); this._changed(); }
+    clearHandSamples(id) { const c = this.handClasses.find((q) => q.id === id); if (c) { c.samples = []; this._changed(); } }
+    handReady() { return this.handClasses.filter((c) => c.samples.length >= 3).length >= 2; }
+    _handLearn() {
+      const f = handFeature(this.hand && this.hand.lm);
+      if (f && this.handRecId) {
+        const c = this.handClasses.find((q) => q.id === this.handRecId);
+        if (c && c.samples.length < MAX_SAMPLES) { c.samples.push(f); this._changed('samples'); }
+      }
+      this.handPred = f && this.handReady() ? this._handPredict(f) : null;
+    }
+    _handPredict(f) {
+      const all = [];
+      this.handClasses.forEach((c) => {
+        if (c.samples.length < 3) return;
+        c.samples.forEach((s) => { let d = 0; for (let i = 0; i < s.length; i++) d += (s[i] - f[i]) ** 2; all.push([d, c.id]); });
+      });
+      all.sort((a, b) => a[0] - b[0]);
+      const k = Math.min(KNN_K, all.length), votes = {}, sum = {};
+      for (let i = 0; i < k; i++) { const [d, id] = all[i]; votes[id] = (votes[id] || 0) + 1; sum[id] = (sum[id] || 0) + d; }
+      const scores = {};
+      this.handClasses.forEach((c) => { scores[c.id] = Math.round((votes[c.id] || 0) / k * 100); });
+      let top = null;
+      Object.keys(votes).forEach((id) => { if (!top || votes[id] > votes[top] || (votes[id] === votes[top] && sum[id] < sum[top])) top = id; });
+      return { top, conf: top ? scores[top] : 0, scores };
+    }
+    handIs(id) { return !!(this.handPred && this.handPred.top === id && this.handPred.conf >= CONF_MIN); }
+    handName() {
+      if (!this.handPred || this.handPred.conf < CONF_MIN) return '';
+      const c = this.handClasses.find((q) => q.id === this.handPred.top); return c ? c.name : '';
+    }
+    handConf(id) { return this.handPred && this.handPred.scores[id] !== undefined ? this.handPred.scores[id] : 0; }
+
     /* --- 색 학습: 화면 가운데 네모의 색을 잰다 --- */
     sampleCenterColor() {
       if (!this.on) return null;
@@ -489,13 +547,15 @@
         trained: !!this.model,
         classes: this.classes.map((c) => ({ id: c.id, name: c.name, samples: c.samples.map(encodeVec), thumbs: c.thumbs })),
         colors: this.learnedColors.map((c) => Object.assign({}, c)),
-        poses: this.poseClasses.map((c) => ({ id: c.id, name: c.name, samples: c.samples.map((v) => Array.from(v, (x) => Math.round(x * 1000) / 1000)) }))
+        poses: this.poseClasses.map((c) => ({ id: c.id, name: c.name, samples: c.samples.map((v) => Array.from(v, (x) => Math.round(x * 1000) / 1000)) })),
+        hands: this.handClasses.map((c) => ({ id: c.id, name: c.name, samples: c.samples.map((v) => Array.from(v, (x) => Math.round(x * 1000) / 1000)) }))
       };
     }
     importLearning(o) {
       this.classes = []; this.learnedColors = []; this.model = null; this.pred = null;
-      this.poseClasses = []; this.posePred = null;
+      this.poseClasses = []; this.posePred = null; this.handClasses = []; this.handPred = null;
       if (o && o.format === 'wedomakers-learning') {
+        this.handClasses = (o.hands || []).map((c) => ({ id: c.id || newId('h'), name: c.name, samples: (c.samples || []).map((v) => Float32Array.from(v)) }));
         this.poseClasses = (o.poses || []).map((c) => ({ id: c.id || newId('p'), name: c.name, samples: (c.samples || []).map((v) => Float32Array.from(v)) }));
         this.classes = (o.classes || []).map((c) => ({ id: c.id || newId('k'), name: c.name, samples: (c.samples || []).map(decodeVec), thumbs: c.thumbs || [] }));
         this.learnedColors = (o.colors || []).map((c) => Object.assign({}, c));
@@ -503,7 +563,7 @@
       }
       this._changed();
     }
-    hasLearning() { return this.classes.length > 0 || this.learnedColors.length > 0 || this.poseClasses.length > 0; }
+    hasLearning() { return this.classes.length > 0 || this.learnedColors.length > 0 || this.poseClasses.length > 0 || this.handClasses.length > 0; }
     _changed(kind) { this.dispatchEvent(new CustomEvent('learning', { detail: kind || '' })); }
 
     summary() {
@@ -517,5 +577,5 @@
     }
   }
 
-  window.WeCam = { Camera, BODY, CONF_MIN, poseFeature };
+  window.WeCam = { Camera, BODY, CONF_MIN, poseFeature, handFeature };
 })();
