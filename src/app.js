@@ -620,8 +620,11 @@ is_color_seen('red') / color_x('red') / color_size('red')
     $('#simBtn').classList.toggle('on', !!s.button);
     $('#simBtn').disabled = c; $('#simBtn').textContent = c ? t('press_real_btn') : t('hold_btn');
     $('#distTxt').textContent = Math.round(s.distance);
+    const dv = Math.max(0, Math.min(100, Math.round(s.distance)));
+    const bar = $('#distBar'); bar.style.width = dv + '%'; bar.style.setProperty('--dh', Math.round(dv * 1.2)); // 0 빨강 → 100 초록
+    // 슬라이더는 가상 허브에서 값을 바꾸는 조작용 — 실제 허브가 연결되면 숨긴다
     const dSlider = $('#distSlider');
-    dSlider.disabled = c; if (c || document.activeElement !== dSlider) dSlider.value = s.distance;
+    dSlider.hidden = c; if (!c && document.activeElement !== dSlider) dSlider.value = dv;
     const hasDist = !c || Object.values(s.ports).includes(WeDo.DEV.DISTANCE);
     $('#distNote').textContent = c ? (hasDist ? t('dist_real') : t('dist_missing')) : t('dist_sim');
     const dir = ['UP', 'DOWN', 'LEFT', 'RIGHT'].find((d) => hub.tiltAngle(d) >= 15);

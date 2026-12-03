@@ -301,6 +301,10 @@ aside{width:var(--side-w);flex:none;display:flex;flex-direction:column;backgroun
 .meter{height:8px;border-radius:5px;background:#edf1f6;overflow:hidden;margin-top:6px}
 .meter i{display:block;height:100%;background:var(--blue);width:0;transition:width .15s}
 input[type=range]{width:100%;accent-color:var(--blue)}
+/* 거리 센서 막대: 숫자와 함께 항상 움직이는 표시 (가까움 = 빨강 → 멂 = 초록) */
+.distbar{height:12px;border-radius:7px;background:#edf1f6;overflow:hidden;margin:6px 0 4px}
+.distbar i{display:block;height:100%;width:50%;border-radius:7px;background:hsl(var(--dh,60),75%,48%);transition:width .12s linear,background-color .12s linear}
+#distSlider[hidden]{display:none}
 .tiltpad{display:grid;grid-template-columns:repeat(3,30px);grid-template-rows:repeat(3,30px);gap:3px;justify-content:center}
 .tiltpad button{border:1px solid var(--line);background:#f6f8fb;border-radius:7px;font-size:13px;padding:0;color:var(--ink2)}
 .tiltpad button.on{background:var(--sensor,#2bb3d9);border-color:#2bb3d9;color:#fff}
@@ -439,6 +443,7 @@ input[type=range]{width:100%;accent-color:var(--blue)}
             </div>
             <div class="card">
               <h4><span data-i18n="dev_dist">거리 센서</span> <span class="val" id="distTxt">50</span></h4>
+              <div class="distbar" aria-hidden="true"><i id="distBar"></i></div>
               <input type="range" id="distSlider" min="0" max="100" value="50">
               <div class="muted" id="distNote"></div>
             </div>
