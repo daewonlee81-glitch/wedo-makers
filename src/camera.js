@@ -2,6 +2,17 @@
  * 좌표는 학생이 보기 쉽게 "거울 화면" 기준: x 0(왼쪽) ~ 100(오른쪽), y 0(아래) ~ 100(위).
  * 보이지 않으면 위치·개수는 -1 / 0, 참거짓은 false 를 돌려준다.
  */
+// 저사양 기기(메모리 4GB 이하 · 코어 2개 이하 · 데이터 절약) → 가벼운 모드. 주소 ?lite=1 / ?lite=0 으로 정하고 기억 (워드블럭 에디터와 같은 설정)
+window.__wedoLite = (() => {
+  try {
+    const q = new URLSearchParams(location.search).get('lite');
+    if (q === '1' || q === '0') localStorage.setItem('rm.lite', q);
+    const s = localStorage.getItem('rm.lite');
+    if (s === '1' || s === '0') return s === '1';
+  } catch (e) { /* 무시 */ }
+  return (navigator.deviceMemory || 8) <= 4 || (navigator.hardwareConcurrency || 8) <= 2 || !!(navigator.connection && navigator.connection.saveData);
+})();
+if (window.__wedoLite) document.documentElement.classList.add('lite');
 (function () {
   const MP_VERSION = '1.2.2';
   // 같은 사이트에 올린 파일을 먼저 쓰고, 없으면 CDN / Google 서버에서 받는다
@@ -146,7 +157,7 @@
 
     async start() {
       if (this.stream) return;
-      this.stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' }, audio: false });
+      this.stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: window.__wedoLite ? 480 : 640 }, height: { ideal: window.__wedoLite ? 360 : 480 }, facingMode: 'user' }, audio: false });
       this.video.srcObject = this.stream;
       await this.video.play();
       this.running = true;
@@ -233,8 +244,11 @@
     _loop() {
       if (!this.running) return;
       const v = this.video;
-      if (v.readyState >= 2) {
-        const now = performance.now();
+      // 기본 초당 15회. 계산이 오래 걸리는 기기(저사양 태블릿 등)는 걸린 시간의 2배만큼 쉬어서(최대 0.5초) 화면·블록 편집이 끊기지 않게
+      const t0 = performance.now();
+      if (v.readyState >= 2 && t0 - (this._lastRun || 0) >= (this._gap || 66)) {
+        this._lastRun = t0;
+        const now = t0;
         const ts = Math.max(this._lastTs + 1, Math.round(now));
         this._lastTs = ts;
         // 무거운 모델은 번갈아 돌려 화면이 끊기지 않게 한다
@@ -275,6 +289,9 @@
         if (!this.want.learn) this.pred = null;
         if (this.want.color || this.learnedColors.length) this._colors(); else this.colors = {};
         this._draw();
+        const took = performance.now() - t0;
+        this._cost = this._cost ? this._cost * 0.8 + took * 0.2 : took;
+        this._gap = Math.min(500, Math.max(window.__wedoLite ? 100 : 66, this._cost * 2));
         this._frames++;
         if (now - this._fpsT > 1000) { this.fps = this._frames; this._frames = 0; this._fpsT = now; this._emit(); }
       }

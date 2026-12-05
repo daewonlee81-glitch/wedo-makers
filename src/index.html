@@ -353,6 +353,10 @@ input[type=range]{width:100%;accent-color:var(--blue)}
   #blockWrap{min-height:52vh}
   .brand small,#projName{display:none}
 }
+/* 저사양 기기(가벼운 모드) · 움직임 줄이기: 계속 다시 그리는 효과를 끔 */
+html.lite .wm-glow > .blocklyPath{filter:none;animation:none}
+html.lite .tt-dots{animation:none}
+@media (prefers-reduced-motion:reduce){.wm-glow > .blocklyPath,.tt-dots{animation:none}}
 </style>
 </head>
 <body>

@@ -276,7 +276,12 @@
     if (cam.hasLearning()) p.learning = cam.exportLearning();
     return p;
   }
-  function autosave() { try { localStorage.setItem(STORE_KEY, JSON.stringify(currentProject())); } catch (e) { /* 저장소 없음 */ } }
+  // 블록을 바꿀 때마다 프로젝트 전체(학습 사진 포함)를 저장하면 저사양 기기가 멈칫함 → 잠깐 모았다가 한 번만
+  let saveT = 0;
+  function saveNow() { clearTimeout(saveT); saveT = 0; try { localStorage.setItem(STORE_KEY, JSON.stringify(currentProject())); } catch (e) { /* 저장소 없음 */ } }
+  function autosave() { if (!saveT) saveT = setTimeout(saveNow, 400); }
+  addEventListener('pagehide', () => saveT && saveNow());
+  document.addEventListener('visibilitychange', () => document.hidden && saveT && saveNow());
 
   function safeName(s) { return (s || 'wedo').replace(/[\\/:*?"<>|]+/g, '_').trim() || 'wedo'; }
   let dlCap;
@@ -1041,8 +1046,8 @@ is_color_seen('red') / color_x('red') / color_size('red')
     ws.getAllBlocks(false).forEach((b) => { ['CLS', 'COLOR', 'POSE', 'HAND', 'FACE'].forEach((f) => { const fld = b.getField(f); if (fld && fld instanceof Blockly.FieldDropdown) { try { fld.getOptions(false); fld.forceRerender(); } catch (e) {} } }); });
     refreshCode();
   }
-  let saveT;
-  function scheduleSave() { clearTimeout(saveT); saveT = setTimeout(() => { autosave(); refreshCode(); }, 400); }
+  let learnSaveT;
+  function scheduleSave() { clearTimeout(learnSaveT); learnSaveT = setTimeout(() => { autosave(); refreshCode(); }, 400); }
   cam.addEventListener('learning', (e) => { if (e.detail !== 'samples') renderLearn(); scheduleSave(); });
   cam.addEventListener('change', renderLearn);
   $('#btnLearn').onclick = () => { ensureDefaultClasses(); openLearn(); };
