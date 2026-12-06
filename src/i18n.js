@@ -28,6 +28,7 @@
     t_zfit: ['화면에 맞추기', 'Fit to screen', '画面に合わせる', '适合屏幕', 'Ajustar a la pantalla'],
     t_resize: ['드래그해서 위아래 크기 조절 (두 번 클릭: 원래대로)', 'Drag to resize (double-click to reset)', 'ドラッグで高さを調整（ダブルクリックで元に戻す）', '拖动调整高度（双击恢复）', 'Arrastra para cambiar el tamaño (doble clic: restablecer)'],
     lang: ['언어', 'Language', '言語', '语言', 'Idioma'],
+    lang_select: ['언어 선택', 'Language', '言語選択', '选择语言', 'Idioma'],
     py_title: ['Python 코드', 'Python code', 'Python コード', 'Python 代码', 'Código Python'],
     py_badge: ['자동 생성', 'auto', '自動生成', '自动生成', 'automático'],
     btn_copy: ['복사', 'Copy', 'コピー', '复制', 'Copiar'],
