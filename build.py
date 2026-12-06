@@ -50,4 +50,14 @@ if (R / "vendor/web-llm").resolve() != (out / "vendor/web-llm").resolve():
         shutil.copy(R / "vendor/web-llm" / f, out / "vendor/web-llm" / f)
 if (R / "models").resolve() != (out / "models").resolve():
     shutil.copytree(R / "models", out / "models", dirs_exist_ok=True)
+# 앱 설치(PWA): 설치 정보 + 서비스 워커 (빌드마다 버전이 바뀌어 새 화면을 받는다)
+import hashlib
+shutil.copy(R / "src/manifest.webmanifest", out / "manifest.webmanifest")
+ver = hashlib.sha1((src + py).encode("utf-8")).hexdigest()[:10]
+big = hashlib.sha1()
+for f in sorted(list((out / "vendor").rglob("*")) + list((out / "models").rglob("*"))):
+    if f.is_file():
+        big.update(f"{f.relative_to(out)}:{f.stat().st_size}".encode())
+sw = (R / "src/sw.js").read_text(encoding="utf-8").replace("__SW_VERSION__", ver).replace("__BIG_VERSION__", big.hexdigest()[:10])
+(out / "sw.js").write_text(sw, encoding="utf-8")
 print("ok", len(src) // 1024, "KB")

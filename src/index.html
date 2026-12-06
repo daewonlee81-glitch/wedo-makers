@@ -5,6 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>WeDo Makers</title>
 <link rel="icon" type="image/png" href="__FAVICON__">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#2f6fd0">
+<meta name="application-name" content="위두 메이커스">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="위두 메이커스">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;700&family=Noto+Sans+SC:wght@400;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -25,7 +32,7 @@ header > *{flex-shrink:0}
 #projName{flex:1 1 120px !important;min-width:80px;max-width:300px}
 a.btn{text-decoration:none}
 @media (max-width:1500px){header .btn.ghost span{display:none}header .btn.ghost{padding:7px 9px}}
-@media (max-width:1180px){.brand small{display:none}#btnRun span,#btnStop span,#btnCam span{display:none}}
+@media (max-width:1180px){.brand small{display:none}#btnRun span,#btnStop span,#btnCam span,#btnInstall span{display:none}}
 .brand{display:flex;align-items:center;gap:9px;margin-right:6px}
 .brand-logo{width:36px;height:36px;display:block}
 .brand b{font-weight:800;font-size:16px;letter-spacing:-.3px}
@@ -372,6 +379,7 @@ html.lite .tt-dots{animation:none}
     <button class="btn ghost" id="btnSave" data-i18n-title="btn_save"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg><span data-i18n="btn_save">저장</span></button>
     <input type="file" id="fileIn" accept=".json,.wedo,.wedo.json" hidden>
     <div class="spacer"></div>
+    <button class="btn" id="btnInstall" hidden data-i18n-title="install_tip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="13" rx="2"/><path d="M12 7v6m0 0-2.5-2.5M12 13l2.5-2.5M8 21h8"/></svg><span data-i18n="install_btn">앱 설치</span></button>
     <label class="langbox" for="langSel"><span class="globe" aria-hidden="true">🌐</span><span class="lb" data-i18n="lang_select">언어 선택</span>
       <select id="langSel" data-i18n-title="lang_select"></select></label>
     <button class="btn" id="btnCam"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 8a2 2 0 0 1 2-2h2l2-2h6l2 2h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.5"/></svg><span data-i18n="cam_btn">AI 카메라</span></button>

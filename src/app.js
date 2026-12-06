@@ -1407,6 +1407,30 @@ is_color_seen('red') / color_x('red') / color_size('red')
 
   /* ---------- 시작 ---------- */
   setLanguage(I18N.lang, true);
+
+  /* ===== 앱 설치 (PWA) ===== */
+  (function setupInstall() {
+    const btn = $('#btnInstall');
+    const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+    if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+      window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch((e) => console.warn('service worker:', e)));
+    }
+    if (standalone) return; // 이미 앱으로 열림
+    let deferred = null;
+    window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferred = e; btn.hidden = false; });
+    window.addEventListener('appinstalled', () => { deferred = null; btn.hidden = true; toast(t('install_done'), 5000); });
+    // iPhone·iPad Safari 는 설치 창을 띄울 수 없어 방법을 알려 준다
+    const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    if (ios) btn.hidden = false;
+    btn.onclick = async () => {
+      if (deferred) {
+        deferred.prompt();
+        const { outcome } = await deferred.userChoice;
+        if (outcome === 'accepted') btn.hidden = true;
+        deferred = null;
+      } else if (ios) toast(t('install_ios'), 7000);
+    };
+  })();
   (function initLoad() {
     let saved = null;
     try { saved = JSON.parse(localStorage.getItem(STORE_KEY) || 'null'); } catch (e) { saved = null; }

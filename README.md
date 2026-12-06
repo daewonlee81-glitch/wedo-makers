@@ -14,6 +14,14 @@ LEGO WeDo 2.0 허브를 웹브라우저에서 블록으로 코딩하고, 같은 
 | `vendor/web-llm/` | AI 튜터용 WebLLM 0.2.87 (Apache 2.0) — 브라우저 안에서 AI 모델 실행 |
 | `models/` | AI 모델: 스켈레톤(pose_landmarker_lite) · 손 모양(gesture_recognizer) · 사물(efficientdet_lite0) · 학습용 특징 추출(mobilenet_v3_small) · 얼굴 찾기(blaze_face_short_range) |
 
+
+## 📲 앱으로 설치하기
+- **PC (Chrome·Edge)**: 위쪽의 **앱 설치** 버튼 또는 주소창 오른쪽의 설치 아이콘을 누르면 바탕화면·시작 메뉴에 「위두 메이커스」가 생깁니다. 창 하나로 열리고, 허브 블루투스 연결도 그대로 됩니다.
+- **안드로이드 (Chrome)**: 앱 설치 버튼 또는 메뉴 → 「앱 설치」.
+- **iPhone·iPad (Safari)**: 공유 → 「홈 화면에 추가」 (iOS 는 허브 블루투스 연결을 지원하지 않습니다).
+- **오프라인**: 한 번 연 뒤에는 인터넷이 끊겨도 블록 코딩·Python 코드 보기·허브 연결이 됩니다. AI 카메라 모델은 처음 쓸 때 받아 PC에 저장되므로 그다음부터는 오프라인에서도 동작합니다. 새 버전은 인터넷이 될 때 자동으로 받습니다.
+- 관련 파일: `manifest.webmanifest`(설치 정보), `sw.js`(오프라인 저장, `build.py`가 버전 번호를 넣어 생성), `assets/icon-*.png`
+
 ## 배포 방법
 Web Bluetooth는 **https** 주소나 `http://localhost` 에서만 동작합니다.
 
