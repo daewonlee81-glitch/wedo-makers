@@ -14,14 +14,18 @@
     BLUE: [0, 0, 255], PURPLE: [140, 0, 255], PINK: [255, 0, 110], WHITE: [255, 255, 255]
   };
   const CONNECTED_RGB = [0, 0, 255];
+  // 허브가 여러 대일 때 연결 표시 색: 허브 1 파랑, 2 초록, 3 보라, 4 노랑, 5 하늘, 6 흰색
+  const HUB_COLORS = [[0, 0, 255], [0, 255, 0], [140, 0, 255], [255, 190, 0], [0, 200, 255], [255, 255, 255]];
+  const MAX_HUBS = HUB_COLORS.length;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
   const num = (x, d = 0) => { const n = Number(x); return Number.isFinite(n) ? n : d; };
 
   /* ---------------- 허브 ---------------- */
   class Hub extends EventTarget {
-    constructor() {
+    constructor(index = 1) {
       super();
+      this.index = index;
       this.device = null; this.chars = {}; this.queue = Promise.resolve(); this.last = {};
       this.state = {
         connected: false, name: '', battery: null,
@@ -40,11 +44,12 @@
       return 'ok';
     }
 
-    async connect() {
+    async connect(usedIds = []) {
       const device = await navigator.bluetooth.requestDevice({
         filters: [{ services: [SVC_DEVICE] }],
         optionalServices: [SVC_IO, 'battery_service']
       });
+      if (usedIds.includes(device.id)) { const e = new Error('already connected'); e.name = 'AlreadyConnected'; throw e; }
       this.device = device;
       device.addEventListener('gattserverdisconnected', () => this._onDisconnect());
       const server = await device.gatt.connect();
@@ -88,7 +93,8 @@
     }
 
     /* 연결 상태 표시: 블루투스로 연결되어 있으면 허브 LED 를 파랑으로 */
-    showConnected() { return this.connected ? this.setLED(...CONNECTED_RGB) : Promise.resolve(); }
+    get idColor() { return HUB_COLORS[(this.index - 1) % HUB_COLORS.length] || CONNECTED_RGB; }
+    showConnected() { return this.connected ? this.setLED(...this.idColor) : Promise.resolve(); }
 
     disconnect() { if (this.device && this.device.gatt.connected) this.device.gatt.disconnect(); }
 
@@ -185,23 +191,15 @@
   class StopSignal extends Error { constructor() { super('stopped'); this.name = 'StopSignal'; } }
   const TILT_THRESHOLD = 15;
 
-  class Runtime extends EventTarget {
-    constructor(hub, ui) {
-      super();
-      this.hub = hub; this.ui = ui;
-      this.running = false; this.tid = 0;
+  /* 허브 한 대의 모터 상태와 블록 명령 */
+  class HubCtl {
+    constructor(rt, hub) {
+      this.rt = rt; this.hub = hub;
       this.mPower = { 1: 100, 2: 100 }; this.mDir = { 1: 1, 2: 1 }; this.mOn = { 1: false, 2: false };
       this.brakeTimers = {};
-      this.t0 = performance.now();
-      this.handlers = { start: [], button: [], when: [], key: [] };
-      this.active = new Set(); this.hlMap = new Map();
-      this.keys = new Set(); this.lastKey = '';
-      this.cam = null; // AI 카메라 (app.js 에서 연결)
     }
-    check() { if (!this.running) throw new StopSignal(); }
-    // 반복 한 바퀴마다 한 프레임(1/30초) 쉬기 — Scratch 와 같은 속도로 "점점 빨라지기" 같은 동작이 보이도록
-    async tick() { this.check(); await sleep(1000 / 30); this.check(); }
-
+    reset() { this.mPower = { 1: 100, 2: 100 }; this.mDir = { 1: 1, 2: 1 }; this.mOn = { 1: false, 2: false }; }
+    check() { this.rt.check(); }
     ports(p) { p = num(p); return p === 0 ? [1, 2] : [clamp(p, 1, 2)]; }
     _sendMotor(port) {
       clearTimeout(this.brakeTimers[port]);
@@ -210,8 +208,6 @@
       const scaled = p === 0 ? 0 : Math.round(10 + (p - 1) * 90 / 99); // 낮은 파워에서도 돌도록 10~100 으로
       return this.hub.setMotor(port, this.mDir[port] * scaled);
     }
-
-    /* --- 블록 API --- */
     async motorOn(p) { this.check(); for (const k of this.ports(p)) { this.mOn[k] = true; await this._sendMotor(k); } }
     async motorOff(p) {
       this.check();
@@ -221,7 +217,7 @@
         this.brakeTimers[k] = setTimeout(() => { if (!this.mOn[k]) this.hub.setMotor(k, 0); }, 1000);
       }
     }
-    async motorOnFor(p, s) { await this.motorOn(p); await this.wait(s); await this.motorOff(p); }
+    async motorOnFor(p, s) { await this.motorOn(p); await this.rt.wait(s); await this.motorOff(p); }
     async motorPower(p, pw) { this.check(); for (const k of this.ports(p)) { this.mPower[k] = clamp(num(pw), 0, 100); if (this.mOn[k]) await this._sendMotor(k); } }
     async motorDirection(p, d) { this.check(); for (const k of this.ports(p)) { this.mDir[k] = num(d) < 0 ? -1 : 1; if (this.mOn[k]) await this._sendMotor(k); } }
     async motorReverse(p) { this.check(); for (const k of this.ports(p)) { this.mDir[k] *= -1; if (this.mOn[k]) await this._sendMotor(k); } }
@@ -233,8 +229,8 @@
       const freq = clamp(Math.round(num(f, 440)), 20, 20000);
       const ms = clamp(Math.round(num(s, 0.5) * 1000), 0, 65535);
       await this.hub.playTone(freq, ms);
-      if (!this.hub.connected) this.ui.beep(freq, ms);
-      await this.wait(ms / 1000);
+      if (!this.hub.connected) this.rt.ui.beep(freq, ms);
+      await this.rt.wait(ms / 1000);
       this.hub.state.tone = 0; this.hub.emit();
     }
     async stopSound() { this.check(); await this.hub.stopTone(); }
@@ -245,6 +241,67 @@
       return this.hub.tiltAngle(dir) >= TILT_THRESHOLD;
     }
     isButtonPressed() { return !!this.hub.state.button; }
+    onButton(fn) { this.rt.handlers.button.push({ fn, busy: false, ctl: this }); }
+    stopAll() {
+      [1, 2].forEach((k) => { this.mOn[k] = false; clearTimeout(this.brakeTimers[k]); this.hub.setMotor(k, 0); });
+      this.hub.stopTone();
+      this.hub.showConnected(); // 프로그램이 끝나면 다시 '연결됨' 색으로
+    }
+  }
+
+  class Runtime extends EventTarget {
+    constructor(hubs, ui) {
+      super();
+      this.hubs = Array.isArray(hubs) ? hubs : [hubs]; this.ui = ui;
+      this.ctls = new Map();
+      this.running = false; this.tid = 0;
+      this.t0 = performance.now();
+      this.handlers = { start: [], button: [], when: [], key: [], msg: [] };
+      this.active = new Set(); this.hlMap = new Map();
+      this.keys = new Set(); this.lastKey = '';
+      this.cam = null; // AI 카메라 (app.js 에서 연결)
+    }
+    get hub() { return this.hubs[0]; }
+    /* 허브 n 번 (1부터) — 아직 없는 번호면 오류 */
+    h(n) {
+      n = Math.round(num(n, 1));
+      const hub = this.hubs[n - 1];
+      if (!hub) throw new Error(this.ui.t('hub_missing').replace('%1', n));
+      let c = this.ctls.get(hub);
+      if (!c) { c = new HubCtl(this, hub); this.ctls.set(hub, c); }
+      return c;
+    }
+    check() { if (!this.running) throw new StopSignal(); }
+    // 반복 한 바퀴마다 한 프레임(1/30초) 쉬기 — Scratch 와 같은 속도로 "점점 빨라지기" 같은 동작이 보이도록
+    async tick() { this.check(); await sleep(1000 / 30); this.check(); }
+
+    /* --- 블록 API (허브 1) — 다른 허브는 W.h(n).motorOn(…) --- */
+    get mOn() { return this.h(1).mOn; }
+    motorOn(p) { return this.h(1).motorOn(p); }
+    motorOff(p) { return this.h(1).motorOff(p); }
+    motorOnFor(p, s) { return this.h(1).motorOnFor(p, s); }
+    motorPower(p, pw) { return this.h(1).motorPower(p, pw); }
+    motorDirection(p, d) { return this.h(1).motorDirection(p, d); }
+    motorReverse(p) { return this.h(1).motorReverse(p); }
+    lightColor(n) { return this.h(1).lightColor(n); }
+    lightRGB(r, g, b) { return this.h(1).lightRGB(r, g, b); }
+    lightOff() { return this.h(1).lightOff(); }
+    playTone(f, s) { return this.h(1).playTone(f, s); }
+    stopSound() { return this.h(1).stopSound(); }
+    distance() { return this.h(1).distance(); }
+    tiltAngle(dir) { return this.h(1).tiltAngle(dir); }
+    isTilted(dir) { return this.h(1).isTilted(dir); }
+    isButtonPressed() { return this.h(1).isButtonPressed(); }
+
+    /* --- 메시지: PC 가 모든 허브의 프로그램에 전달 --- */
+    sendMessage(name) {
+      this.check();
+      name = String(name);
+      const hs = this.handlers.msg.filter((h) => h.name === name);
+      this.dispatchEvent(new CustomEvent('message', { detail: name }));
+      return hs.map((h) => { if (h.busy) return h.done || Promise.resolve(); h.busy = true; h.done = this._thread(h.fn).finally(() => { h.busy = false; h.done = null; }); return h.done; });
+    }
+    async sendMessageAndWait(name) { await Promise.all(this.sendMessage(name)); this.check(); }
     isKeyPressed(k) { return k === 'any' ? this.keys.size > 0 : this.keys.has(k); }
 
     /* --- 키보드: UI 에서 호출 --- */
@@ -275,7 +332,8 @@
 
     /* --- 이벤트 등록 --- */
     onStart(fn) { this.handlers.start.push(fn); }
-    onButton(fn) { this.handlers.button.push({ fn, busy: false }); }
+    onButton(fn) { this.h(1).onButton(fn); }
+    onMessage(name, fn) { this.handlers.msg.push({ name: String(name), fn, busy: false }); }
     onKey(key, fn) { this.handlers.key.push({ key, fn, busy: false }); }
     when(cond, fn) { this.handlers.when.push({ cond, fn, prev: true, busy: false }); }
 
@@ -300,14 +358,14 @@
     }
     _maybeFinish() {
       if (!this.running) return;
-      const hasEvents = this.handlers.button.length || this.handlers.when.length || this.handlers.key.length;
+      const hasEvents = this.handlers.button.length || this.handlers.when.length || this.handlers.key.length || this.handlers.msg.length;
       if (!hasEvents && this.active.size === 0) this.stop('done');
     }
 
     async run(code) {
       if (this.running) { this.stop('restart'); await sleep(120); }
-      this.handlers = { start: [], button: [], when: [], key: [] };
-      this.mPower = { 1: 100, 2: 100 }; this.mDir = { 1: 1, 2: 1 }; this.mOn = { 1: false, 2: false };
+      this.handlers = { start: [], button: [], when: [], key: [], msg: [] };
+      this.ctls.forEach((c) => c.reset());
       this.resetTimer(); this.vars = null;
       const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
       let setup;
@@ -315,18 +373,20 @@
       this.running = true;
       this.dispatchEvent(new Event('state'));
       try { await setup(this); } catch (e) { this.ui.log(this.ui.t('err') + ': ' + e.message, 'err'); this.stop('error'); return; }
-      const total = this.handlers.start.length + this.handlers.button.length + this.handlers.when.length + this.handlers.key.length;
+      const total = this.handlers.start.length + this.handlers.button.length + this.handlers.when.length + this.handlers.key.length + this.handlers.msg.length;
       if (!total) { this.ui.log(this.ui.t('no_events'), 'warn'); this.stop('done'); return; }
       this.handlers.when.forEach((h) => { h.prev = !!safe(h.cond); });
       this.handlers.start.forEach((fn) => this._thread(fn));
       this._poll();
     }
     async _poll() {
-      let prevBtn = this.isButtonPressed();
+      this.handlers.button.forEach((h) => { h.prevBtn = h.ctl.isButtonPressed(); });
       while (this.running) {
-        const btn = this.isButtonPressed();
-        if (btn && !prevBtn) this.handlers.button.forEach((h) => this._fire(h));
-        prevBtn = btn;
+        for (const h of this.handlers.button) { // 허브마다 따로
+          const btn = h.ctl.isButtonPressed();
+          if (btn && !h.prevBtn) this._fire(h);
+          h.prevBtn = btn;
+        }
         for (const h of this.handlers.when) {
           const c = !!safe(h.cond);
           if (c && !h.prev) this._fire(h);
@@ -343,9 +403,7 @@
     stop(reason) {
       const was = this.running;
       this.running = false;
-      [1, 2].forEach((k) => { this.mOn[k] = false; clearTimeout(this.brakeTimers[k]); this.hub.setMotor(k, 0); });
-      this.hub.stopTone();
-      this.hub.showConnected(); // 프로그램이 끝나면 다시 '연결됨(파랑)' 표시로
+      this.hubs.forEach((hub, i) => this.h(i + 1).stopAll());
       this.ui.clearHighlights();
       this.hlMap.clear();
       if (was) {
@@ -356,5 +414,5 @@
   }
   function safe(fn) { try { return fn(); } catch (e) { return false; } }
 
-  window.WeDo = { Hub, Runtime, DEV, DEV_NAME, COLOR_RGB };
+  window.WeDo = { Hub, Runtime, DEV, DEV_NAME, COLOR_RGB, HUB_COLORS, MAX_HUBS };
 })();

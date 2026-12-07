@@ -6,6 +6,36 @@
   const VERSION = '1.6.0';
   const REPORT_EMAIL = 'robot-league@naver.com';
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  // 여러 허브: 허브 목록 (1번부터). 화면은 hubSel 번째 허브를 보여 준다
+  const hubs = [new WeDo.Hub(1)];
+  let hubSel = 0;
+  let hub = hubs[0];
+  window.WEDO_HUBS = { count: () => hubs.length };
+  // 프로젝트를 불러오거나 블록을 붙여 넣기 전에, 그 안의 가장 큰 허브 번호만큼 허브 칸을 먼저 만든다
+  // (허브가 1대뿐일 때 '허브 3' 값을 고를 수 없어 허브 1로 바뀌는 것을 막음)
+  function maxHubIn(o) {
+    let m = 0;
+    const walk = (x) => {
+      if (!x || typeof x !== 'object') return;
+      if (Array.isArray(x)) { x.forEach(walk); return; }
+      if (x.fields && x.fields.HUB) m = Math.max(m, Number(x.fields.HUB) || 0);
+      Object.values(x).forEach(walk);
+    };
+    walk(o); return m;
+  }
+  function preHubs(n) { n = Math.min(n, WeDo.MAX_HUBS); while (hubs.length < n) addHub(true); }
+  ['workspaces', 'blocks'].forEach((k) => {
+    const ns = Blockly.serialization[k], fn = k === 'workspaces' ? 'load' : 'append';
+    const orig = ns[fn];
+    try { ns[fn] = function (state, ...rest) { try { preHubs(maxHubIn(state)); } catch (e) { /* 무시 */ } return orig.call(this, state, ...rest); }; } catch (e) { console.warn('hub preload', e); }
+  });
+  const origDom = Blockly.Xml.domToWorkspace;
+  try {
+    Blockly.Xml.domToWorkspace = function (xml, w) {
+      try { let m = 0; xml.querySelectorAll('field[name="HUB"]').forEach((f) => { m = Math.max(m, Number(f.textContent) || 0); }); preHubs(m); } catch (e) { /* 무시 */ }
+      return origDom.call(this, xml, w);
+    };
+  } catch (e) { console.warn('hub preload xml', e); }
 
   /* ---------- 대화상자 (sandbox 에서도 동작하도록 직접 구현) ---------- */
   const modalBg = $('#modalBg'), modal = $('#modal');
@@ -88,7 +118,9 @@
       contents: [
         { kind: 'category', name: t('cat_event'), colour: C.event, contents: [
           B('wedo_when_start'), B('wedo_when_button'), B('wedo_when_key'), B('wedo_when_distance'), B('wedo_when_tilt'),
-          B('wedo_when_cond', { COND: { block: { type: 'wedo_cam_arm_up', fields: { SIDE: 'RIGHT' } } } })] },
+          B('wedo_when_cond', { COND: { block: { type: 'wedo_cam_arm_up', fields: { SIDE: 'RIGHT' } } } }),
+          { kind: 'label', text: '✉ ' + t('msg_label') },
+          B('wedo_when_msg'), B('wedo_send_msg'), B('wedo_send_msg_wait')] },
         { kind: 'category', name: t('cat_motor'), colour: C.motor, contents: [
           B('wedo_motor_on_for', { SECS: n(1) }), B('wedo_motor_on'), B('wedo_motor_off'),
           B('wedo_motor_power', { POWER: n(50) }), B('wedo_motor_dir'), B('wedo_motor_reverse')] },
@@ -222,6 +254,7 @@
     ws.addChangeListener((e) => {
       if (e.type === Blockly.Events.VAR_CREATE || e.type === Blockly.Events.VAR_DELETE || e.type === Blockly.Events.VAR_RENAME || e.type === Blockly.Events.FINISHED_LOADING) renderVars();
       if (e.isUiEvent) return;
+      if (e.type === Blockly.Events.BLOCK_CREATE || e.type === Blockly.Events.FINISHED_LOADING) ensureHubsForBlocks();
       refreshCode();
       if (!suppressSave) autosave();
     });
@@ -369,6 +402,12 @@
     const usesFace = used.some((b) => /^wedo_cam_face_(is|name|conf)$/.test(b.type));
     const colorIds = new Set(used.map((b) => (b.getField('COLOR') && b.type.startsWith('wedo_cam_color') ? b.getFieldValue('COLOR') : '')).filter((v) => v.startsWith('u:')));
     const extra = [];
+    const hubNums = [...new Set(used.filter((b) => b.getField('HUB')).map((b) => window.WEDO_HUB_OF(b)))].sort((a, b) => a - b);
+    const maxHub = Math.max(1, ...hubNums);
+    if (maxHub > 1) {
+      // 허브 1 은 지금처럼 함수 이름만 (motor_on…), 허브 2부터는 hub2.motor_on…
+      for (let n = 2; n <= maxHub; n++) extra.push(`hub${n} = Hub(${n})  # ${t('py_hub_comment').replace('%1', n)}`);
+    }
     if ((usesLearned && cam.classes.length) || (usesPose && cam.poseClasses.length) || (usesHand && cam.handClasses.length) || (usesFace && cam.faceClasses.length)) extra.push(`load_learning('${learnFileName()}')`);
     cam.learnedColors.filter((c) => colorIds.has('u:' + c.id)).forEach((c) => {
       extra.push(`learn_color(${JSON.stringify(c.name)}, hue=${c.h}, hue_range=${c.hr}, min_s=${c.smin}, min_v=${c.vmin})`);
@@ -441,7 +480,7 @@ is_color_seen('red') / color_x('red') / color_size('red')
       `Lang: ${I18N.lang}`,
       `Browser: ${navigator.userAgent}`,
       `Bluetooth: ${'bluetooth' in navigator ? 'yes' : 'no'} · secure: ${window.isSecureContext}`,
-      `Hub: ${hub.connected ? hub.state.name + ' · ports ' + JSON.stringify(hub.state.ports) + ' · battery ' + hub.state.battery : 'not connected'}`,
+      ...hubs.map((h) => `Hub ${h.index}: ${h.connected ? h.state.name + ' · ports ' + JSON.stringify(h.state.ports) + ' · battery ' + h.state.battery : 'not connected'}`),
       `Page: ${location.href.split('#')[0]}`,
       `Learning: ${cam.classes.map((c) => c.name + '=' + c.samples.length).join(', ') || '-'} · colors ${cam.learnedColors.length} · trained ${!!cam.model} · poses ${cam.poseClasses.map((c) => c.name + '=' + c.samples.length).join(', ') || '-'}`,
       `Camera: ${cam.on ? 'on' : 'off'} · ${['pose', 'hand', 'object', 'color', 'learn', 'posel', 'handl', 'facel'].map((m) => m + '=' + cam.status(m) + (cam.errors[m] ? '(' + cam.errors[m] + ')' : '')).join(' ')}`,
@@ -509,8 +548,8 @@ is_color_seen('red') / color_x('red') / color_size('red')
   }
 
   /* ---------- 허브 + 런타임 ---------- */
-  const hub = new WeDo.Hub();
   const highlighted = new Set();
+  hubs.forEach(wireHub);
   const ui = {
     log, beep, t,
     highlight(id, on) {
@@ -519,7 +558,7 @@ is_color_seen('red') / color_x('red') / color_size('red')
     },
     clearHighlights() { highlighted.forEach((id) => { try { ws.highlightBlock(id, false); } catch (e) {} }); highlighted.clear(); }
   };
-  const rt = new WeDo.Runtime(hub, ui);
+  const rt = new WeDo.Runtime(hubs, ui);
   const cam = new WeCam.Camera();
   rt.cam = cam;
   rt.addEventListener('state', () => {
@@ -565,8 +604,9 @@ is_color_seen('red') / color_x('red') / color_size('red')
       starting = true;
       try { if (!(await prepareCamera(modes))) return; } finally { starting = false; }
     }
-    if (!hub.connected) toast(t('run_sim_toast'), 2000);
-    log(`▶ "${$('#projName').value}" ${t('run_log')}` + (hub.connected ? '' : t('run_sim_suffix')), 'sys');
+    const anyReal = hubs.some((h) => h.connected);
+    if (!anyReal) toast(t('run_sim_toast'), 2000);
+    log(`▶ "${$('#projName').value}" ${t('run_log')}` + (anyReal ? '' : t('run_sim_suffix')), 'sys');
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); // 스페이스가 버튼을 누르지 않도록
     rt.run(code);
   };
@@ -574,21 +614,91 @@ is_color_seen('red') / color_x('red') / color_size('red')
 
   const btnConnect = $('#btnConnect');
   btnConnect.onclick = async () => {
-    if (hub.connected) { rt.stop('user'); hub.disconnect(); return; }
+    const h = hub;
+    if (h.connected) { rt.stop('user'); h.disconnect(); return; }
     const sup = WeDo.Hub.support();
     if (sup !== 'ok') { showBtHelp(sup); return; }
     $('#connLabel').textContent = t('btn_connecting');
     try {
-      await hub.connect();
-      log(`${t('connected_log')}: ${hub.state.name}`, 'sys'); toast(t('connected_toast'));
+      await h.connect(hubs.filter((x) => x !== h && x.connected && x.device).map((x) => x.device.id));
+      const label = hubs.length > 1 ? `${hubName(h)} · ` : '';
+      log(`${t('connected_log')}: ${label}${h.state.name}`, 'sys'); toast(t('connected_toast'));
     } catch (e) {
       if (e && e.name === 'NotFoundError') { /* 사용자가 취소 */ }
+      else if (e && e.name === 'AlreadyConnected') { toast(t('hub_dup'), 4000); log(t('hub_dup'), 'warn'); }
       else if (e && (e.name === 'SecurityError' || /permission|policy|allowed/i.test(e.message))) showBtHelp('blocked', e);
       else { log(`${t('connect_fail')} (${e && e.message ? e.message : e})`, 'err'); toast(t('connect_fail')); }
     }
     renderHub();
   };
-  hub.addEventListener('disconnected', () => { rt.stop('user'); log(t('disconnected'), 'warn'); toast(t('disconnected')); });
+  /* ---------- 여러 허브 ---------- */
+  function hubName(h) { return `${t('hub_word')} ${h.index}`; }
+  function wireHub(h) {
+    h.addEventListener('disconnected', () => {
+      rt.stop('user');
+      const msg = hubs.length > 1 ? `${hubName(h)}: ${t('disconnected')}` : t('disconnected');
+      log(msg, 'warn'); toast(msg);
+    });
+    h.addEventListener('change', () => {
+      if (h === hub) scheduleRender();
+      else renderHubTabs();
+    });
+  }
+  function selectHub(i) {
+    hubSel = Math.max(0, Math.min(hubs.length - 1, i)); hub = hubs[hubSel];
+    renderHub();
+  }
+  function onHubCount() {
+    renderHub();
+    if (!ws) return;
+    ws.getAllBlocks(false).forEach((b) => window.WEDO_HUB_FIELD_SYNC(b));
+    try { ws.updateToolbox(buildToolbox()); ws.refreshToolboxSelection(); } catch (e) { /* 무시 */ }
+    refreshCode();
+  }
+  function addHub(silent) {
+    if (hubs.length >= WeDo.MAX_HUBS) { if (!silent) toast(t('hub_max').replace('%1', WeDo.MAX_HUBS)); return null; }
+    const h = new WeDo.Hub(hubs.length + 1);
+    hubs.push(h); wireHub(h);
+    if (!silent) selectHub(hubs.length - 1);
+    onHubCount();
+    return h;
+  }
+  function removeLastHub() {
+    if (hubs.length <= 1) return;
+    const h = hubs[hubs.length - 1];
+    const usedBy = ws && ws.getAllBlocks(false).some((b) => b.getField('HUB') && window.WEDO_HUB_OF(b) === h.index);
+    if (usedBy) { toast(t('hub_in_use').replace('%1', h.index), 4000); return; }
+    if (rt.running) rt.stop('user');
+    if (h.connected) h.disconnect();
+    hubs.pop();
+    if (hubSel >= hubs.length) hubSel = hubs.length - 1;
+    hub = hubs[hubSel];
+    onHubCount();
+  }
+  // 불러온 프로젝트가 허브 3 을 쓰면 허브 칸도 3 개로
+  function ensureHubsForBlocks() {
+    if (!ws) return;
+    let need = 1;
+    ws.getAllBlocks(false).forEach((b) => { if (b.getField('HUB')) need = Math.max(need, window.WEDO_HUB_OF(b)); });
+    need = Math.min(need, WeDo.MAX_HUBS);
+    if (need > hubs.length) { while (hubs.length < need) addHub(true); }
+    else ws.getAllBlocks(false).forEach((b) => window.WEDO_HUB_FIELD_SYNC(b));
+  }
+  function renderHubTabs() {
+    const box = $('#hubTabs');
+    if (!box) return;
+    const multi = hubs.length > 1;
+    box.innerHTML = hubs.map((h, i) => {
+      const [r, g, b] = h.idColor;
+      return `<button class="hubtab ${i === hubSel ? 'on' : ''} ${h.connected ? 'conn' : ''}" data-hub="${i}" title="${esc(h.connected ? h.state.name : t('chip_sim'))}">
+        <i style="--hc:rgb(${r},${g},${b})"></i>${esc(hubName(h))}${h.connected ? '' : ` <span class="muted">${esc(t('hub_virtual'))}</span>`}</button>`;
+    }).join('') +
+      `<button class="hubtab add" id="hubAdd" title="${esc(t('hub_add_tip'))}">＋ ${esc(t('hub_add'))}</button>` +
+      (multi ? `<button class="hubtab del" id="hubDel" title="${esc(t('hub_remove'))}">−</button>` : '');
+    box.querySelectorAll('[data-hub]').forEach((b) => (b.onclick = () => selectHub(Number(b.dataset.hub))));
+    $('#hubAdd').onclick = () => addHub(false);
+    if (multi) $('#hubDel').onclick = removeLastHub;
+  }
   function showBtHelp(kind, e) {
     openModal(`<h3>${t('bt_title')}</h3><p>${t('bt_' + kind)}</p><ul>${t('bt_tips')}</ul>
       ${e ? `<p class="muted">(${esc(e.name)}: ${esc(e.message)})</p>` : ''}${closeBtn()}`);
@@ -616,8 +726,11 @@ is_color_seen('red') / color_x('red') / color_size('red')
   }
   function renderHub() {
     const s = hub.state, c = hub.connected;
+    renderHubTabs();
     btnConnect.classList.toggle('on', c);
-    $('#connLabel').textContent = c ? t('btn_connected') : t('btn_connect');
+    const multi = hubs.length > 1;
+    $('#connLabel').textContent = multi ? t(c ? 'btn_connected_n' : 'btn_connect_n').replace('%1', hubName(hub)) : (c ? t('btn_connected') : t('btn_connect'));
+    if (multi) { const [r, g, b] = hub.idColor; btnConnect.style.setProperty('--hc', `rgb(${r},${g},${b})`); } else btnConnect.style.removeProperty('--hc');
     $('#modeChip').className = 'chip ' + (c ? 'real' : 'sim');
     $('#modeChip').textContent = c ? t('chip_real') : t('chip_sim');
     $('#hubName').innerHTML = c ? `<b>${esc(s.name)}</b>` : esc(t('hub_none'));
@@ -647,7 +760,7 @@ is_color_seen('red') / color_x('red') / color_size('red')
     });
   }
   let rq = false;
-  hub.addEventListener('change', () => { if (!rq) { rq = true; requestAnimationFrame(() => { rq = false; renderHub(); }); } });
+  function scheduleRender() { if (!rq) { rq = true; requestAnimationFrame(() => { rq = false; renderHub(); }); } }
 
   $('#distSlider').oninput = (e) => { if (!hub.connected) { hub.state.distance = Number(e.target.value); hub.emit(); } };
   document.querySelectorAll('#tiltPad button').forEach((bt) => (bt.onclick = () => { if (!hub.connected) hub.simSetTilt(bt.dataset.d, 30); }));
@@ -1055,7 +1168,7 @@ is_color_seen('red') / color_x('red') / color_size('red')
   /* ---------- AI 튜터 (점검·설명·미션은 AI 없이, 질문은 이 컴퓨터 안의 AI 로) ---------- */
   let lastErr = '';
   const tutor = new WeTutor.Tutor({
-    ws: () => ws, hub, cam, rt,
+    ws: () => ws, get hub() { return hub; }, hubs, cam, rt,
     pySrc: () => pySrc,
     lastError: () => lastErr,
     logs: () => [...document.querySelectorAll('#logs .log')].map((d) => d.textContent)
@@ -1286,7 +1399,7 @@ is_color_seen('red') / color_x('red') / color_size('red')
     if (e.isUiEvent) return;
     clearTimeout(tutorT); tutorT = setTimeout(() => { if (tmode === 'check' || tmode === 'missions') renderTutor(); }, 500);
   }
-  hub.addEventListener('change', () => { if (tmode === 'check') { clearTimeout(tutorT); tutorT = setTimeout(renderTutor, 500); } });
+  hubs[0].addEventListener('change', () => { if (tmode === 'check') { clearTimeout(tutorT); tutorT = setTimeout(renderTutor, 500); } });
   if (ai.engine) setTimeout(restoreAI, 800);
 
   /* ---------- 변수 모니터 (블록 화면 위에 떠 있는 창) ---------- */
@@ -1439,6 +1552,6 @@ is_color_seen('red') / color_x('red') / color_size('red')
   })();
   renderHub(); renderKeys(); renderVars(); renderCam(); renderCamRead(); renderTutor();
 
-  window.__wedo = { get ws() { return ws; }, hub, cam, rt, genJS, genPython, setLanguage, tutor, currentProject, get ms() { return multiselect; } };
+  window.__wedo = { get ws() { return ws; }, get hub() { return hub; }, hubs, addHub, selectHub, cam, rt, genJS, genPython, setLanguage, tutor, currentProject, get ms() { return multiselect; } };
   log(t('ready'), 'sys');
 })();

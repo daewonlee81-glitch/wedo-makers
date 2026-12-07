@@ -48,6 +48,7 @@ a.btn{text-decoration:none}
 .sep{width:1px;height:26px;background:var(--line);margin:0 4px}
 #btnConnect{border-color:#cfd8e6}
 #btnConnect .dot{width:9px;height:9px;border-radius:50%;background:#b8c0cc}
+#btnConnect[style*="--hc"] .dot{outline:2px solid var(--hc);outline-offset:1px}
 #btnConnect.on{background:#e8f7ef;border-color:#a8dcc0;color:#0b6b3d}
 #btnConnect.on .dot{background:var(--ok);box-shadow:0 0 0 3px rgba(25,164,99,.2)}
 #btnRun{background:var(--ok);border-color:var(--ok);color:#fff;padding:7px 16px}
@@ -294,6 +295,14 @@ aside{width:var(--side-w);flex:none;display:flex;flex-direction:column;backgroun
 
 /* 허브 패널 */
 #hubPane{padding:12px 14px}
+.hubtabs{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:9px}
+.hubtab{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 11px;font:inherit;font-size:13px;font-weight:700;color:var(--ink2);cursor:pointer}
+.hubtab i{width:10px;height:10px;border-radius:50%;background:#c7ced9;box-shadow:inset 0 0 0 2px var(--hc)}
+.hubtab.conn i{background:var(--hc)}
+.hubtab.on{border-color:var(--hc,#2f6fd0);background:#eef4ff;color:var(--ink);box-shadow:0 0 0 2px rgba(47,111,208,.15)}
+.hubtab .muted{font-weight:500;font-size:11px}
+.hubtab.add{border-style:dashed;color:#2f6fd0}
+.hubtab.del{padding:4px 10px;color:#b42318}
 .hub-status{display:flex;align-items:center;gap:8px;margin-bottom:10px;font-size:13px;color:var(--ink2)}
 .hub-status b{color:var(--ink)}
 .chip{font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px}
@@ -446,6 +455,7 @@ html.lite .tt-dots{animation:none}
           <button class="tab" data-tab="tutorPane">🤖 <span data-i18n="tutor_tab">AI 튜터</span></button>
         </div>
         <div class="pane on" id="hubPane">
+          <div class="hubtabs" id="hubTabs"></div>
           <div class="hub-status"><span id="modeChip" class="chip sim"></span><span id="hubName"></span><span class="spacer"></span><span id="battery"></span></div>
           <div class="grid2">
             <div class="card" id="port1"></div>
@@ -5187,7 +5197,7 @@ return Blockly.Msg;
 }));
 
 }).call(root); return root.Blockly.Msg; })();</script>
-<script>window.WEDO2_PY = "\"\"\"\nwedo2.py — LEGO WeDo 2.0 허브를 Python 으로 제어하는 라이브러리\n(위두 메이커스에서 생성한 Python 코드를 그대로 실행하기 위한 짝 라이브러리)\n\n필요: Python 3.9+, `pip install bleak`\n     키보드 블록을 쓰면 `pip install pynput`\n     AI 카메라 블록을 쓰면 `pip install mediapipe opencv-python`\n사용 예:\n\n    from wedo2 import *\n\n    @on_start\n    def main():\n        light_color(GREEN)\n        motor_on_for(1, 2)\n\n    run()\n\"\"\"\nimport asyncio\nimport sys\nimport threading\nimport time\n\ntry:\n    from bleak import BleakClient, BleakScanner\nexcept ImportError:  # pragma: no cover\n    sys.exit(\"bleak 패키지가 필요합니다.  pip install bleak  를 먼저 실행하세요.\")\n\n__all__ = [\n    \"on_start\", \"on_button\", \"on_key\", \"when\", \"run\", \"is_key_pressed\",\n    \"motor_on\", \"motor_off\", \"motor_on_for\", \"motor_power\", \"motor_direction\", \"motor_reverse\",\n    \"light_color\", \"light_rgb\", \"light_off\", \"play_tone\", \"stop_sound\",\n    \"distance\", \"is_tilted\", \"tilt_angle\", \"is_button_pressed\", \"timer\", \"reset_timer\",\n    \"wait\", \"wait_until\", \"stop_all\",\n    \"ALL\", \"CLOCKWISE\", \"COUNTERCLOCKWISE\", \"UP\", \"DOWN\", \"LEFT\", \"RIGHT\", \"ANY\",\n    \"RED\", \"ORANGE\", \"YELLOW\", \"GREEN\", \"CYAN\", \"BLUE\", \"PURPLE\", \"PINK\", \"WHITE\",\n    # AI 카메라\n    \"BOTH\", \"is_person_seen\", \"is_arm_up\", \"body_x\", \"body_y\", \"elbow_angle\", \"shoulder_tilt\",\n    \"is_hand_seen\", \"is_gesture\", \"finger_count\", \"hand_x\", \"hand_y\",\n    \"is_object_seen\", \"object_x\", \"object_y\", \"object_count\",\n    \"is_color_seen\", \"color_x\", \"color_y\", \"color_size\",\n    # AI 학습\n    \"load_learning\", \"learn_color\", \"is_learned\", \"learned_name\", \"learned_confidence\",\n    \"is_pose\", \"pose_name\", \"pose_confidence\",\n    \"is_hand_shape\", \"hand_shape_name\", \"hand_shape_confidence\",\n    \"is_face_seen\", \"is_face\", \"face_name\", \"face_confidence\",\n    # 리스트\n    \"list_add\", \"list_insert\", \"list_replace\", \"list_delete\", \"list_item\", \"list_length\", \"list_contains\",\n    \"list_index\", \"list_sum\", \"list_average\", \"list_max\", \"list_min\", \"list_items\", \"list_from_text\",\n]\n\n# ---------------------------------------------------------------- 상수\nALL = 0\nCLOCKWISE, COUNTERCLOCKWISE = 1, -1\nUP, DOWN, LEFT, RIGHT, ANY = \"UP\", \"DOWN\", \"LEFT\", \"RIGHT\", \"ANY\"\nBOTH = \"BOTH\"\nRED = (255, 0, 0)\nORANGE = (255, 70, 0)\nYELLOW = (255, 190, 0)\nGREEN = (0, 255, 0)\nCYAN = (0, 200, 255)\nBLUE = (0, 0, 255)\nPURPLE = (140, 0, 255)\nPINK = (255, 0, 110)\nWHITE = (255, 255, 255)\n\n\ndef _u(short):\n    return f\"0000{short}-1212-efde-1523-785feabcd123\"\n\n\nSVC_DEVICE = _u(\"1523\")\nCH_BUTTON = _u(\"1526\")\nCH_ATTACHED_IO = _u(\"1527\")\nCH_INPUT_VALUES = _u(\"1560\")\nCH_INPUT_COMMAND = _u(\"1563\")\nCH_OUTPUT_COMMAND = _u(\"1565\")\nDEV_MOTOR, DEV_LED, DEV_TILT, DEV_DISTANCE = 1, 23, 34, 35\nTILT_THRESHOLD = 15\n\n\nclass _Stopped(Exception):\n    pass\n\n\n# ---------------------------------------------------------------- 허브 연결 (백그라운드 이벤트 루프)\nclass _Hub:\n    def __init__(self):\n        self.loop = asyncio.new_event_loop()\n        self.thread = threading.Thread(target=self.loop.run_forever, daemon=True)\n        self.thread.start()\n        self.client = None\n        self.ports = {1: None, 2: None}\n        self.distance = 0\n        self.tilt_x = 0\n        self.tilt_y = 0\n        self.button = False\n        self.lock = threading.Lock()\n        self.last = {6: [6, 4, 3, 0, 0, 255]}  # 연결 직후 LED 는 파랑\n\n    def call(self, coro, timeout=20):\n        return asyncio.run_coroutine_threadsafe(coro, self.loop).result(timeout)\n\n    async def _connect(self, timeout):\n        print(\"WeDo 2.0 허브를 찾는 중… (허브의 초록 버튼을 눌러 주세요)\")\n        dev = await BleakScanner.find_device_by_filter(\n            lambda d, adv: SVC_DEVICE.lower() in [s.lower() for s in (adv.service_uuids or [])],\n            timeout=timeout,\n        )\n        if dev is None:\n            raise RuntimeError(\"허브를 찾지 못했습니다. 허브 버튼을 누르고 다시 실행하세요.\")\n        self.client = BleakClient(dev)\n        await self.client.connect()\n        await self.client.start_notify(CH_INPUT_VALUES, self._on_input)\n        await self.client.start_notify(CH_ATTACHED_IO, self._on_attached)\n        try:\n            await self.client.start_notify(CH_BUTTON, self._on_button)\n        except Exception:\n            pass\n        await self._write(CH_INPUT_COMMAND, [1, 2, 6, DEV_LED, 1, 1, 0, 0, 0, 0, 0])  # LED → RGB 모드\n        await self._write(CH_OUTPUT_COMMAND, [6, 4, 3, 0, 0, 255])  # 연결됨 표시: 파랑\n        await asyncio.sleep(0.5)  # 포트 정보 수신 대기\n        print(f\"연결됨: {dev.name or dev.address}\")\n\n    async def _write(self, char, data):\n        await self.client.write_gatt_char(char, bytes(data))\n\n    def _on_attached(self, _sender, data):\n        port = data[0]\n        if port not in (1, 2):\n            return\n        dtype = data[3] if data[1] == 1 and len(data) > 3 else None\n        self.ports[port] = dtype\n        if dtype == DEV_DISTANCE:\n            self.loop.create_task(self._write(CH_INPUT_COMMAND, [1, 2, port, DEV_DISTANCE, 0, 1, 0, 0, 0, 1, 1]))\n        elif dtype == DEV_TILT:\n            self.loop.create_task(self._write(CH_INPUT_COMMAND, [1, 2, port, DEV_TILT, 0, 1, 0, 0, 0, 0, 1]))\n\n    def _on_input(self, _sender, data):\n        if len(data) < 3:\n            return\n        dtype = self.ports.get(data[1])\n        if dtype == DEV_DISTANCE:\n            self.distance = min(100, data[2])  # 센서가 0~100 (10 단위) 백분율로 보냄\n        elif dtype == DEV_TILT and len(data) >= 4:\n            self.tilt_x, self.tilt_y = data[2], data[3]\n\n    def _on_button(self, _sender, data):\n        self.button = data[0] == 1\n\n    def output(self, data):\n        # 모터·LED 는 같은 값이면 다시 보내지 않는다 (반복문 안에서 BLE 과부하 방지)\n        key = data[0] if data[0] in (1, 2, 6) else None\n        with self.lock:\n            if key is not None and self.last.get(key) == list(data):\n                return\n            if key is not None:\n                self.last[key] = list(data)\n            self.call(self._write(CH_OUTPUT_COMMAND, data))\n\n    def disconnect(self):\n        if self.client and self.client.is_connected:\n            try:\n                self.call(self.client.disconnect(), timeout=5)\n            except Exception:\n                pass\n\n\n_hub = None\n_running = threading.Event()\n_handlers = {\"start\": [], \"button\": [], \"when\": [], \"key\": []}\n_m_power = {1: 100, 2: 100}\n_m_dir = {1: 1, 2: 1}\n_m_on = {1: False, 2: False}\n_t0 = time.monotonic()\n_keys = set()\n_key_events = []  # 눌린 키 이름 대기열 (메인 루프에서 처리)\n_key_listener = None\n\n\ndef _check():\n    if not _running.is_set():\n        raise _Stopped()\n\n\ndef _ports(p):\n    return [1, 2] if int(p) == 0 else [max(1, min(2, int(p)))]\n\n\ndef _send_motor(port):\n    if not _m_on[port]:\n        val = 0\n    else:\n        p = max(0, min(100, float(_m_power[port])))\n        val = 0 if p == 0 else round(10 + (p - 1) * 90 / 99)\n        val *= _m_dir[port]\n    _hub.output([port, 1, 1, int(val) & 0xFF])\n\n\n# ---------------------------------------------------------------- 블록과 1:1 로 대응하는 함수\ndef motor_on(port=ALL):\n    _check()\n    for k in _ports(port):\n        _m_on[k] = True\n        _send_motor(k)\n\n\ndef motor_off(port=ALL):\n    _check()\n    for k in _ports(port):\n        _m_on[k] = False\n        _hub.output([k, 1, 1, 127])  # 브레이크\n\n\ndef motor_on_for(port, seconds):\n    motor_on(port)\n    wait(seconds)\n    motor_off(port)\n\n\ndef motor_power(port, power):\n    _check()\n    for k in _ports(port):\n        _m_power[k] = max(0, min(100, float(power)))\n        if _m_on[k]:\n            _send_motor(k)\n\n\ndef motor_direction(port, direction):\n    _check()\n    for k in _ports(port):\n        _m_dir[k] = -1 if float(direction) < 0 else 1\n        if _m_on[k]:\n            _send_motor(k)\n\n\ndef motor_reverse(port=ALL):\n    _check()\n    for k in _ports(port):\n        _m_dir[k] *= -1\n        if _m_on[k]:\n            _send_motor(k)\n\n\ndef light_rgb(r, g, b):\n    _check()\n    c = [max(0, min(255, int(round(float(x))))) for x in (r, g, b)]\n    _hub.output([6, 4, 3] + c)\n\n\ndef light_color(color):\n    light_rgb(*color)\n\n\ndef light_off():\n    light_rgb(0, 0, 0)\n\n\ndef play_tone(frequency, seconds):\n    _check()\n    f = max(20, min(20000, int(round(float(frequency)))))\n    ms = max(0, min(65535, int(round(float(seconds) * 1000))))\n    _hub.output([5, 2, 4, f & 0xFF, (f >> 8) & 0xFF, ms & 0xFF, (ms >> 8) & 0xFF])\n    wait(ms / 1000)\n\n\ndef stop_sound():\n    _check()\n    _hub.output([5, 3, 0])\n\n\ndef distance():\n    return round(_hub.distance)\n\n\ndef tilt_angle(direction):\n    x, y = _hub.tilt_x, _hub.tilt_y\n    if direction == UP:\n        return 256 - y if y > 45 else -y\n    if direction == DOWN:\n        return y - 256 if y > 45 else y\n    if direction == LEFT:\n        return 256 - x if x > 45 else -x\n    if direction == RIGHT:\n        return x - 256 if x > 45 else x\n    return 0\n\n\ndef is_tilted(direction=ANY):\n    if direction == ANY:\n        return any(tilt_angle(d) >= TILT_THRESHOLD for d in (UP, DOWN, LEFT, RIGHT))\n    return tilt_angle(direction) >= TILT_THRESHOLD\n\n\ndef is_button_pressed():\n    return bool(_hub.button)\n\n\n# ---------------------------------------------------------------- 리스트 (번호는 1부터 · 없는 번호는 0 / 무시)\ndef _lst(l):\n    return l if isinstance(l, list) else []\n\n\ndef _num(i):\n    try:\n        return int(float(i))\n    except (TypeError, ValueError):\n        return 0\n\n\ndef list_add(l, x):\n    l = _lst(l)\n    l.append(x)\n    return l\n\n\ndef list_insert(l, i, x):\n    l = _lst(l)\n    l.insert(max(0, min(len(l), _num(i) - 1)), x)\n    return l\n\n\ndef list_replace(l, i, x):\n    l = _lst(l)\n    i = _num(i)\n    if 1 <= i <= len(l):\n        l[i - 1] = x\n    return l\n\n\ndef list_delete(l, i):\n    l = _lst(l)\n    i = _num(i)\n    if 1 <= i <= len(l):\n        del l[i - 1]\n    return l\n\n\ndef list_item(l, i):\n    l = _lst(l)\n    i = _num(i)\n    return l[i - 1] if 1 <= i <= len(l) else 0\n\n\ndef list_length(l):\n    return len(_lst(l))\n\n\ndef _same(a, b):\n    return a == b or (type(a) != type(b) and str(a) == str(b))\n\n\ndef list_contains(l, x):\n    return any(_same(y, x) for y in _lst(l))\n\n\ndef list_index(l, x):\n    for k, y in enumerate(_lst(l)):\n        if _same(y, x):\n            return k + 1\n    return 0\n\n\ndef _nums(l):\n    return [y for y in _lst(l) if isinstance(y, (int, float)) and not isinstance(y, bool)]\n\n\ndef list_sum(l):\n    return sum(_nums(l))\n\n\ndef list_average(l):\n    a = _nums(l)\n    return sum(a) / len(a) if a else 0\n\n\ndef list_max(l):\n    a = _nums(l)\n    return max(a) if a else 0\n\n\ndef list_min(l):\n    a = _nums(l)\n    return min(a) if a else 0\n\n\ndef list_items(l):\n    return list(_lst(l))\n\n\ndef list_from_text(s):\n    out = []\n    for w in str(s).split(','):\n        w = w.strip()\n        if not w:\n            continue\n        try:\n            out.append(int(w))\n        except ValueError:\n            try:\n                out.append(float(w))\n            except ValueError:\n                out.append(w)\n    return out\n\n\n# ---------------------------------------------------------------- PC 키보드\ndef _key_name(key):\n    \"\"\"pynput 키 → 블록에서 쓰는 이름 ('space', 'up', 'a', '1' …). 한/영 상태와 무관하게 동작.\"\"\"\n    from pynput import keyboard as kb\n    special = {kb.Key.space: \"space\", kb.Key.enter: \"enter\", kb.Key.up: \"up\",\n               kb.Key.down: \"down\", kb.Key.left: \"left\", kb.Key.right: \"right\"}\n    if key in special:\n        return special[key]\n    vk = getattr(key, \"vk\", None)\n    if vk is not None:\n        if 65 <= vk <= 90:   # Windows 가상키 A~Z\n            return chr(vk).lower()\n        if 48 <= vk <= 57:\n            return chr(vk)\n        if 96 <= vk <= 105:  # 숫자 키패드\n            return str(vk - 96)\n    ch = getattr(key, \"char\", None)\n    if ch and ch.isascii() and ch.isalnum():\n        return ch.lower()\n    return None\n\n\ndef _start_keyboard():\n    global _key_listener\n    if _key_listener is not None:\n        return\n    try:\n        from pynput import keyboard as kb\n    except ImportError:\n        print(\"키보드 블록을 쓰려면  pip install pynput  을 먼저 실행하세요.\")\n        return\n\n    def press(key):\n        k = _key_name(key)\n        if k and k not in _keys:\n            _keys.add(k)\n            _key_events.append(k)\n\n    def release(key):\n        _keys.discard(_key_name(key))\n\n    _key_listener = kb.Listener(on_press=press, on_release=release)\n    _key_listener.daemon = True\n    _key_listener.start()\n\n\ndef is_key_pressed(key=\"any\"):\n    _start_keyboard()\n    return bool(_keys) if key == \"any\" else key in _keys\n\n\ndef timer():\n    return round(time.monotonic() - _t0, 2)\n\n\ndef reset_timer():\n    global _t0\n    _t0 = time.monotonic()\n\n\ndef wait(seconds):\n    _check()\n    end = time.monotonic() + max(0.0, float(seconds))\n    while True:\n        left = end - time.monotonic()\n        if left <= 0:\n            break\n        time.sleep(min(left, 0.04))\n        _check()\n\n\ndef wait_until(condition):\n    _check()\n    while not condition():\n        time.sleep(0.02)\n        _check()\n\n\ndef stop_all():\n    _running.clear()\n    raise _Stopped()\n\n\n\n# ---------------------------------------------------------------- AI 카메라 (mediapipe + opencv)\n# 웹의 위두 메이커스와 같은 규칙: 거울 화면 기준 x 0(왼쪽)~100(오른쪽), y 0(아래)~100(위), 안 보이면 -1\n_MODEL_URLS = {\n    \"pose\": \"https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task\",\n    \"hand\": \"https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task\",\n    \"object\": \"https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/int8/1/efficientdet_lite0.tflite\",\n    \"learn\": \"https://storage.googleapis.com/mediapipe-models/image_embedder/mobilenet_v3_small/float32/1/mobilenet_v3_small.tflite\",\n    \"face\": \"https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite\",\n}\n_FACE_SIZE, _FACE_PAD = 112, 1.4   # 웹과 같은 얼굴 자르기\n_KNN_K, _CONF_MIN = 7, 60\n_learn_classes = []   # [(name, numpy 배열 N×D)]\n_learn_colors = {}    # name → (hue, hue_range, min_s, min_v)\n_learn_poses = []     # [(name, numpy 배열 N×26)]  자세 학습\n_learn_hands = []     # [(name, numpy 배열 N×42)]  손 모양 학습\n_learn_faces = []     # [(name, numpy 배열 N×D)]  얼굴 학습 (사진 없이 특징 숫자만)\n_POSE_PTS = (0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28)\n_BODY = {\"NOSE\": 0, \"LEFT_SHOULDER\": 11, \"RIGHT_SHOULDER\": 12, \"LEFT_ELBOW\": 13, \"RIGHT_ELBOW\": 14,\n         \"LEFT_WRIST\": 15, \"RIGHT_WRIST\": 16, \"LEFT_HIP\": 23, \"RIGHT_HIP\": 24, \"LEFT_KNEE\": 25,\n         \"RIGHT_KNEE\": 26, \"LEFT_ANKLE\": 27, \"RIGHT_ANKLE\": 28}\n_POSE_LINES = [(11, 12), (11, 13), (13, 15), (12, 14), (14, 16), (11, 23), (12, 24), (23, 24),\n               (23, 25), (25, 27), (24, 26), (26, 28)]\n_HAND_LINES = [(0, 1), (1, 2), (2, 3), (3, 4), (0, 5), (5, 6), (6, 7), (7, 8), (5, 9), (9, 10), (10, 11),\n               (11, 12), (9, 13), (13, 14), (14, 15), (15, 16), (13, 17), (17, 18), (18, 19), (19, 20), (0, 17)]\n_COLOR_RULES = {  # H 0~360, S·V 0~1\n    \"red\": lambda h, s, v: ((h < 15) | (h > 340)) & (s > 0.5) & (v > 0.3),\n    \"green\": lambda h, s, v: (h > 85) & (h < 160) & (s > 0.4) & (v > 0.25),\n    \"blue\": lambda h, s, v: (h > 195) & (h < 255) & (s > 0.45) & (v > 0.25),\n    \"yellow\": lambda h, s, v: (h > 42) & (h < 68) & (s > 0.45) & (v > 0.45),\n}\n\n\nclass _Camera:\n    def __init__(self):\n        self.lock = threading.Lock()\n        self.cap = None\n        self.tasks = {}\n        self.want = set()\n        self.pose = None\n        self.hand = None      # (landmarks, gesture)\n        self.objects = []     # dict(name, x, y, score, box)\n        self.colors = {}\n        self.view = None\n        self.thread = None\n        self.closed = False\n        self.done = set()   # 한 번 이상 처리된 기능\n        self.pred = None     # (클래스 이름, 확신도 %, {이름: %})\n        self.pose_pred = None  # 자세 학습 결과 (같은 형식)\n        self.hand_pred = None  # 손 모양 학습 결과 (같은 형식)\n        self.face = None       # 찾은 얼굴 상자 (x, y, w, h) — 원본 영상 좌표\n        self.face_pred = None  # 얼굴 학습 결과 (같은 형식)\n\n    # --- 준비 ---\n    def _libs(self):\n        try:\n            import cv2  # noqa: F401\n            import mediapipe  # noqa: F401\n        except ImportError:\n            raise SystemExit(\"AI 카메라 블록을 쓰려면  pip install mediapipe opencv-python  을 먼저 실행하세요.\")\n\n    def _model(self, mode):\n        import os\n        import urllib.request\n        folder = os.path.join(os.path.expanduser(\"~\"), \".wedo2_models\")\n        os.makedirs(folder, exist_ok=True)\n        path = os.path.join(folder, _MODEL_URLS[mode].rsplit(\"/\", 1)[1])\n        if not os.path.exists(path):\n            print(f\"AI 모델 받는 중… ({mode})\")\n            urllib.request.urlretrieve(_MODEL_URLS[mode], path + \".part\")\n            os.replace(path + \".part\", path)\n        return path\n\n    def need(self, mode):\n        if mode == \"posel\":\n            # 자세 학습은 스켈레톤 모델을 같이 씀\n            self.need(\"pose\")\n            self.want.add(\"posel\")\n            return\n        if mode == \"handl\":\n            # 손 모양 학습은 손 모델을 같이 씀\n            self.need(\"hand\")\n            self.want.add(\"handl\")\n            return\n        if mode == \"facel\":\n            # 얼굴 학습: 얼굴 찾기(face) + 잘라 낸 얼굴의 특징 추출(faceemb)\n            self.need(\"face\")\n            self.want.add(\"facel\")\n            return\n        if mode in self.want or self.closed:\n            return\n        self._libs()\n        with self.lock:\n            if mode in self.want:\n                return\n            import cv2\n            from mediapipe.tasks import python as mpt\n            from mediapipe.tasks.python import vision\n            if self.cap is None:\n                self.cap = cv2.VideoCapture(0)\n                if not self.cap.isOpened():\n                    raise RuntimeError(\"카메라를 열 수 없습니다.\")\n            if mode != \"color\":\n                base = mpt.BaseOptions(model_asset_path=self._model(mode))\n                video = vision.RunningMode.VIDEO\n                if mode == \"pose\":\n                    self.tasks[mode] = vision.PoseLandmarker.create_from_options(\n                        vision.PoseLandmarkerOptions(base_options=base, running_mode=video, num_poses=1))\n                elif mode == \"hand\":\n                    self.tasks[mode] = vision.GestureRecognizer.create_from_options(\n                        vision.GestureRecognizerOptions(base_options=base, running_mode=video, num_hands=1))\n                elif mode == \"learn\":\n                    self.tasks[mode] = vision.ImageEmbedder.create_from_options(\n                        vision.ImageEmbedderOptions(base_options=base, running_mode=video, l2_normalize=True, quantize=False))\n                elif mode == \"face\":\n                    self.tasks[mode] = vision.FaceDetector.create_from_options(\n                        vision.FaceDetectorOptions(base_options=base, running_mode=video, min_detection_confidence=0.5))\n                    self.tasks[\"faceemb\"] = vision.ImageEmbedder.create_from_options(\n                        vision.ImageEmbedderOptions(base_options=mpt.BaseOptions(model_asset_path=self._model(\"learn\")),\n                                                    running_mode=vision.RunningMode.IMAGE, l2_normalize=True, quantize=False))\n                else:\n                    self.tasks[mode] = vision.ObjectDetector.create_from_options(\n                        vision.ObjectDetectorOptions(base_options=base, running_mode=video,\n                                                     score_threshold=0.4, max_results=8))\n            self.want.add(mode)\n            if self.thread is None:\n                self.thread = threading.Thread(target=self._loop, daemon=True)\n                self.thread.start()\n        # 이 기능의 첫 결과가 나올 때까지 기다린다 (최대 5초)\n        end = time.monotonic() + 5\n        while mode not in self.done and time.monotonic() < end and not self.closed:\n            time.sleep(0.02)\n\n    # --- 매 프레임 ---\n    def _loop(self):\n        import cv2\n        import numpy as np\n        import mediapipe as mp\n        turn = 0\n        last_ts = 0\n        while not self.closed:\n            ok, frame = self.cap.read()\n            if not ok:\n                time.sleep(0.02)\n                continue\n            ts = max(last_ts + 1, int(time.monotonic() * 1000))\n            last_ts = ts\n            rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)\n            image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)\n            heavy = [m for m in (\"pose\", \"hand\", \"object\", \"learn\", \"face\") if m in self.want]\n            pick = heavy[turn % len(heavy)] if heavy else None\n            turn += 1\n            try:\n                if pick == \"pose\":\n                    r = self.tasks[\"pose\"].detect_for_video(image, ts)\n                    self.pose = r.pose_landmarks[0] if r.pose_landmarks else None\n                    if \"posel\" in self.want:\n                        f = _pose_feature(self.pose)\n                        self.pose_pred = _pose_knn(f) if f is not None else None\n                    self.done.add(\"pose\")\n                elif pick == \"hand\":\n                    r = self.tasks[\"hand\"].recognize_for_video(image, ts)\n                    if r.hand_landmarks:\n                        g = r.gestures[0][0].category_name if r.gestures and r.gestures[0] else \"None\"\n                        self.hand = (r.hand_landmarks[0], g)\n                    else:\n                        self.hand = None\n                    if \"handl\" in self.want:\n                        f = _hand_feature(self.hand[0]) if self.hand else None\n                        self.hand_pred = _vec_knn(_learn_hands, f) if f is not None else None\n                    self.done.add(\"hand\")\n                elif pick == \"face\":\n                    r = self.tasks[\"face\"].detect_for_video(image, ts)\n                    if r.detections:\n                        h, w = rgb.shape[:2]\n                        b = max(r.detections, key=lambda d: d.bounding_box.width * d.bounding_box.height).bounding_box\n                        cx, cy = b.origin_x + b.width / 2, b.origin_y + b.height / 2\n                        side = max(b.width, b.height) * _FACE_PAD\n                        x0, y0 = max(0, round(cx - side / 2)), max(0, round(cy - side / 2))\n                        x1, y1 = min(w, round(cx + side / 2)), min(h, round(cy + side / 2))\n                        crop = np.ascontiguousarray(cv2.resize(rgb[y0:y1, x0:x1], (_FACE_SIZE, _FACE_SIZE), interpolation=cv2.INTER_AREA))\n                        e = self.tasks[\"faceemb\"].embed(mp.Image(image_format=mp.ImageFormat.SRGB, data=crop))\n                        self.face = (x0, y0, x1 - x0, y1 - y0)\n                        if e.embeddings and _learn_faces:\n                            f = np.asarray(e.embeddings[0].embedding, dtype=np.float32)\n                            self.face_pred = _vec_knn(_learn_faces, f)\n                        else:\n                            self.face_pred = None\n                    else:\n                        self.face, self.face_pred = None, None\n                    self.done.add(\"face\")\n                elif pick == \"learn\":\n                    r = self.tasks[\"learn\"].embed_for_video(image, ts)\n                    if r.embeddings:\n                        self.pred = _knn(np.asarray(r.embeddings[0].embedding, dtype=np.float32))\n                    self.done.add(\"learn\")\n                elif pick == \"object\":\n                    r = self.tasks[\"object\"].detect_for_video(image, ts)\n                    h, w = frame.shape[:2]\n                    objs = []\n                    for d in r.detections:\n                        b, c = d.bounding_box, d.categories[0]\n                        cx, cy = (b.origin_x + b.width / 2) / w, (b.origin_y + b.height / 2) / h\n                        objs.append({\"name\": c.category_name, \"score\": c.score,\n                                     \"x\": round((1 - cx) * 100, 1), \"y\": round((1 - cy) * 100, 1),\n                                     \"box\": (b.origin_x, b.origin_y, b.width, b.height)})\n                    self.objects = objs\n                    self.done.add(\"object\")\n            except Exception:  # noqa: BLE001\n                pass\n            if \"color\" in self.want or _learn_colors:\n                small = cv2.flip(cv2.resize(frame, (80, 60)), 1)\n                hsv = cv2.cvtColor(small, cv2.COLOR_BGR2HSV).astype(np.float32)\n                H, S, V = hsv[..., 0] * 2, hsv[..., 1] / 255, hsv[..., 2] / 255\n                ys, xs = np.mgrid[0:60, 0:80]\n                out = {}\n                rules = dict(_COLOR_RULES)\n                for nm, (hue, hr, smin, vmin) in _learn_colors.items():\n                    dist = np.abs(H - hue) % 360\n                    dist = np.minimum(dist, 360 - dist)\n                    rules[nm] = (lambda d, r, a, b: (lambda h, s, v: (d <= r) & (s >= a) & (v >= b)))(dist, hr, smin, vmin)\n                for k, rule in rules.items():\n                    m = rule(H, S, V)\n                    n = int(m.sum())\n                    size = round(n / 4800 * 100, 1)\n                    if size >= 1.5:\n                        out[k] = {\"seen\": True, \"x\": round(xs[m].mean() / 79 * 100, 1),\n                                  \"y\": round(100 - ys[m].mean() / 59 * 100, 1), \"size\": size}\n                    else:\n                        out[k] = {\"seen\": False, \"x\": -1, \"y\": -1, \"size\": size}\n                self.colors = out\n                self.done.add(\"color\")\n            self.view = self._draw(frame)\n\n    def _draw(self, frame):\n        import cv2\n        h, w = frame.shape[:2]\n        img = cv2.flip(frame, 1)\n        P = lambda lm: (int((1 - lm.x) * w), int(lm.y * h))  # noqa: E731\n        if self.pose:\n            for a, b in _POSE_LINES:\n                if self.pose[a].visibility > 0.4 and self.pose[b].visibility > 0.4:\n                    cv2.line(img, P(self.pose[a]), P(self.pose[b]), (255, 229, 0), 3)\n            for i in _BODY.values():\n                if self.pose[i].visibility > 0.4:\n                    cv2.circle(img, P(self.pose[i]), 5, (255, 255, 255), -1)\n        if self.hand:\n            lm = self.hand[0]\n            for a, b in _HAND_LINES:\n                cv2.line(img, P(lm[a]), P(lm[b]), (10, 214, 255), 2)\n            cv2.putText(img, self.hand[1], (10, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.9, (10, 214, 255), 2)\n        if self.pred and self.pred[0]:\n            cv2.putText(img, f\"{self.pred[0]} {self.pred[1]}%\", (10, h - 16), cv2.FONT_HERSHEY_SIMPLEX, 0.9,\n                        (237, 58, 124) if self.pred[1] >= _CONF_MIN else (160, 160, 160), 2)\n        if self.hand_pred and self.hand_pred[0]:\n            cv2.putText(img, f\"hand: {self.hand_pred[0]} {self.hand_pred[1]}%\", (10, h - 76), cv2.FONT_HERSHEY_SIMPLEX, 0.9,\n                        (136, 148, 13) if self.hand_pred[1] >= _CONF_MIN else (160, 160, 160), 2)\n        if self.pose_pred and self.pose_pred[0]:\n            cv2.putText(img, f\"pose: {self.pose_pred[0]} {self.pose_pred[1]}%\", (10, h - 46), cv2.FONT_HERSHEY_SIMPLEX, 0.9,\n                        (12, 65, 194) if self.pose_pred[1] >= _CONF_MIN else (160, 160, 160), 2)\n        if self.face:\n            x, y, bw, bh = self.face\n            x = w - x - bw\n            ok = bool(self.face_pred and self.face_pred[1] >= _CONF_MIN)\n            col = (182, 114, 244) if ok else (230, 230, 230)\n            cv2.rectangle(img, (int(x), int(y)), (int(x + bw), int(y + bh)), col, 3)\n            if self.face_pred and self.face_pred[0]:\n                cv2.putText(img, f\"face: {self.face_pred[0]} {self.face_pred[1]}%\", (int(x), max(20, int(y) - 8)),\n                            cv2.FONT_HERSHEY_SIMPLEX, 0.8, col, 2)\n        for o in self.objects:\n            x, y, bw, bh = o[\"box\"]\n            x = w - x - bw\n            cv2.rectangle(img, (int(x), int(y)), (int(x + bw), int(y + bh)), (88, 209, 48), 2)\n            cv2.putText(img, f'{o[\"name\"]} {int(o[\"score\"] * 100)}%', (int(x), int(y) - 6),\n                        cv2.FONT_HERSHEY_SIMPLEX, 0.6, (88, 209, 48), 2)\n        for k, c in self.colors.items():\n            if c[\"seen\"]:\n                cv2.circle(img, (int(c[\"x\"] / 100 * w), int((1 - c[\"y\"] / 100) * h)), 12, (255, 255, 255), 3)\n        return img\n\n    def show(self):\n        \"\"\"메인 스레드에서 부른다 (macOS 는 창을 메인 스레드에서만 그릴 수 있음).\"\"\"\n        if self.view is None or self.closed:\n            return\n        import cv2\n        cv2.imshow(\"WeDo Makers - AI Camera (Q: close)\", self.view)\n        if cv2.waitKey(1) & 0xFF in (ord(\"q\"), ord(\"Q\")):\n            self.close()\n            _running.clear()\n\n    def close(self):\n        self.closed = True\n        if self.thread is not None:\n            self.thread.join(timeout=1)\n        for task in self.tasks.values():\n            try:\n                task.close()\n            except Exception:  # noqa: BLE001\n                pass\n        self.tasks = {}\n        try:\n            import cv2\n            if self.cap is not None:\n                self.cap.release()\n            cv2.destroyAllWindows()\n        except Exception:  # noqa: BLE001\n            pass\n\n    # --- 값 읽기 ---\n    def lm(self, part):\n        if not self.pose:\n            return None\n        L = self.pose[_BODY[part]]\n        return L if L.visibility >= 0.5 else None\n\n\n_cam = _Camera()\n\n\ndef _clamp100(v):\n    return round(max(0.0, min(100.0, v)), 1)\n\n\ndef is_person_seen():\n    _cam.need(\"pose\")\n    return any(_cam.lm(p) for p in (\"LEFT_SHOULDER\", \"RIGHT_SHOULDER\", \"NOSE\"))\n\n\ndef body_x(part):\n    _cam.need(\"pose\")\n    L = _cam.lm(part)\n    return _clamp100((1 - L.x) * 100) if L else -1\n\n\ndef body_y(part):\n    _cam.need(\"pose\")\n    L = _cam.lm(part)\n    return _clamp100((1 - L.y) * 100) if L else -1\n\n\ndef is_arm_up(side=RIGHT):\n    _cam.need(\"pose\")\n    if side == BOTH:\n        return is_arm_up(LEFT) and is_arm_up(RIGHT)\n    w, s = _cam.lm(side + \"_WRIST\"), _cam.lm(side + \"_SHOULDER\")\n    return bool(w and s and w.y < s.y - 0.05)\n\n\ndef elbow_angle(side=RIGHT):\n    import math\n    _cam.need(\"pose\")\n    s, e, w = _cam.lm(side + \"_SHOULDER\"), _cam.lm(side + \"_ELBOW\"), _cam.lm(side + \"_WRIST\")\n    if not (s and e and w):\n        return -1\n    a, b = (s.x - e.x, s.y - e.y), (w.x - e.x, w.y - e.y)\n    cos = (a[0] * b[0] + a[1] * b[1]) / ((math.hypot(*a) * math.hypot(*b)) or 1)\n    return round(math.degrees(math.acos(max(-1.0, min(1.0, cos)))))\n\n\ndef shoulder_tilt():\n    \"\"\"화면 오른쪽으로 몸을 기울이면 +, 왼쪽이면 − (도)\"\"\"\n    import math\n    _cam.need(\"pose\")\n    l, r = _cam.lm(\"LEFT_SHOULDER\"), _cam.lm(\"RIGHT_SHOULDER\")\n    if not (l and r):\n        return 0\n    L, R = (1 - l.x, l.y), (1 - r.x, r.y)\n    a, b = (L, R) if L[0] < R[0] else (R, L)\n    return round(math.degrees(math.atan2(b[1] - a[1], b[0] - a[0])))\n\n\ndef is_hand_seen():\n    _cam.need(\"hand\")\n    return _cam.hand is not None\n\n\ndef is_gesture(name):\n    \"\"\"'Closed_Fist', 'Open_Palm', 'Pointing_Up', 'Thumb_Up', 'Thumb_Down', 'Victory', 'ILoveYou'\"\"\"\n    _cam.need(\"hand\")\n    return bool(_cam.hand and _cam.hand[1] == name)\n\n\ndef finger_count():\n    import math\n    _cam.need(\"hand\")\n    if not _cam.hand:\n        return 0\n    lm = _cam.hand[0]\n    d = lambda a, b: math.hypot(lm[a].x - lm[b].x, lm[a].y - lm[b].y)  # noqa: E731\n    n = sum(1 for tip, pip in ((8, 6), (12, 10), (16, 14), (20, 18)) if d(tip, 0) > d(pip, 0) * 1.1)\n    if d(4, 9) > d(3, 9) * 1.12 and d(4, 17) > d(5, 17) * 0.9:\n        n += 1\n    return n\n\n\ndef hand_x():\n    _cam.need(\"hand\")\n    return _clamp100((1 - _cam.hand[0][9].x) * 100) if _cam.hand else -1\n\n\ndef hand_y():\n    _cam.need(\"hand\")\n    return _clamp100((1 - _cam.hand[0][9].y) * 100) if _cam.hand else -1\n\n\ndef _objs(name):\n    _cam.need(\"object\")\n    return sorted((o for o in _cam.objects if name == \"any\" or o[\"name\"] == name), key=lambda o: -o[\"score\"])\n\n\ndef is_object_seen(name):\n    \"\"\"COCO 이름: 'person', 'cup', 'bottle', 'sports ball', 'cell phone', 'book' … 또는 'any'\"\"\"\n    return bool(_objs(name))\n\n\ndef object_x(name):\n    o = _objs(name)\n    return o[0][\"x\"] if o else -1\n\n\ndef object_y(name):\n    o = _objs(name)\n    return o[0][\"y\"] if o else -1\n\n\ndef object_count(name):\n    return len(_objs(name))\n\n\ndef _color(name):\n    \"\"\"기본 색 'red'·'green'·'blue'·'yellow' 또는 learn_color 로 등록한 이름\"\"\"\n    _cam.need(\"color\")\n    return _cam.colors.get(name, {\"seen\": False, \"x\": -1, \"y\": -1, \"size\": 0})\n\n\ndef is_color_seen(name):\n    \"\"\"'red', 'green', 'blue', 'yellow'\"\"\"\n    return _color(name)[\"seen\"]\n\n\ndef color_x(name):\n    return _color(name)[\"x\"]\n\n\ndef color_y(name):\n    return _color(name)[\"y\"]\n\n\ndef color_size(name):\n    return _color(name)[\"size\"]\n\n\n\n# ---------------------------------------------------------------- AI 학습 (위두 메이커스 '학습 파일'과 같은 형식)\ndef load_learning(path):\n    \"\"\"위두 메이커스의 'Python용 학습 파일 저장' 으로 받은 .json 을 불러온다 (사물 학습 + 학습한 색).\"\"\"\n    import base64\n    import json\n    import os\n    import numpy as np\n    if not os.path.isabs(path):\n        main = sys.modules.get(\"__main__\")\n        base = os.path.dirname(os.path.abspath(getattr(main, \"__file__\", \"\") or \".\"))\n        if os.path.exists(os.path.join(base, path)):\n            path = os.path.join(base, path)\n    with open(path, encoding=\"utf-8\") as f:\n        data = json.load(f)\n    _learn_classes.clear()\n    for c in data.get(\"classes\", []):\n        rows = []\n        for b64 in c.get(\"samples\", []):\n            v = np.frombuffer(base64.b64decode(b64), dtype=np.int8).astype(np.float32) / 127\n            n = float(np.linalg.norm(v)) or 1.0\n            rows.append(v / n)\n        if len(rows) >= 3:\n            _learn_classes.append((c[\"name\"], np.stack(rows)))\n    for c in data.get(\"colors\", []):\n        learn_color(c[\"name\"], c[\"h\"], c[\"hr\"], c[\"smin\"], c[\"vmin\"])\n    _learn_poses.clear()\n    for c in data.get(\"poses\", []):\n        rows = [np.asarray(v, dtype=np.float32) for v in c.get(\"samples\", []) if len(v) == 2 * len(_POSE_PTS)]\n        if len(rows) >= 3:\n            _learn_poses.append((c[\"name\"], np.stack(rows)))\n    if len(_learn_poses) < 2:\n        _learn_poses.clear()   # 웹과 같이: 자세 2개 이상에 3개 이상씩 있어야 알아봄\n    _learn_hands.clear()\n    for c in data.get(\"hands\", []):\n        rows = [np.asarray(v, dtype=np.float32) for v in c.get(\"samples\", []) if len(v) == 42]\n        if len(rows) >= 3:\n            _learn_hands.append((c[\"name\"], np.stack(rows)))\n    if len(_learn_hands) < 2:\n        _learn_hands.clear()\n    _learn_faces.clear()\n    for c in data.get(\"faces\", []):\n        rows = []\n        for b64 in c.get(\"samples\", []):\n            v = np.frombuffer(base64.b64decode(b64), dtype=np.int8).astype(np.float32) / 127\n            n = float(np.linalg.norm(v)) or 1.0\n            rows.append(v / n)\n        if len(rows) >= 3:\n            _learn_faces.append((c[\"name\"], np.stack(rows)))\n    if len(_learn_faces) < 2:\n        _learn_faces.clear()\n    print(f\"학습 파일을 불러왔습니다: 사물 {len(_learn_classes)}개, 색 {len(data.get('colors', []))}개, \"\n          f\"자세 {len(_learn_poses)}개, 손 모양 {len(_learn_hands)}개, 얼굴 {len(_learn_faces)}명\")\n\n\ndef learn_color(name, hue, hue_range=14, min_s=0.3, min_v=0.2):\n    \"\"\"학습한 색 등록 — hue 0~360, hue_range ±도, min_s·min_v 0~1\"\"\"\n    _learn_colors[name] = (float(hue), float(hue_range), float(min_s), float(min_v))\n\n\ndef _knn(e):\n    import numpy as np\n    if not _learn_classes:\n        return None\n    names, sims = [], []\n    for nm, mat in _learn_classes:\n        sims.append(mat @ e)\n        names += [nm] * len(mat)\n    sims = np.concatenate(sims)\n    k = min(_KNN_K, len(sims))\n    top = np.argsort(-sims)[:k]\n    votes, total = {}, {}\n    for i in top:\n        votes[names[i]] = votes.get(names[i], 0) + 1\n        total[names[i]] = total.get(names[i], 0) + float(sims[i])\n    best = max(votes, key=lambda n: (votes[n], total[n]))\n    scores = {nm: round(votes.get(nm, 0) / k * 100) for nm, _ in _learn_classes}\n    return best, scores[best], scores\n\n\ndef _pose_feature(lm):\n    \"\"\"스켈레톤 → 자세 특징 26개 (위두 메이커스 웹 · 워드블럭 에디터와 같은 계산).\n    두 어깨 가운데가 원점, 어깨 너비가 1. 안 보이는 관절은 (0, 4). X 는 거울 화면 기준.\"\"\"\n    import numpy as np\n    if lm is None or len(lm) < 29:\n        return None\n    vis = lambda p: getattr(p, \"visibility\", 1.0) if getattr(p, \"visibility\", None) is not None else 1.0  # noqa: E731\n    ls, rs = lm[11], lm[12]\n    if vis(ls) < 0.5 or vis(rs) < 0.5:\n        return None\n    cx, cy = (ls.x + rs.x) / 2, (ls.y + rs.y) / 2\n    sc = max(((ls.x - rs.x) ** 2 + (ls.y - rs.y) ** 2) ** 0.5, 0.02)\n    f = np.zeros(2 * len(_POSE_PTS), dtype=np.float32)\n    for i, k in enumerate(_POSE_PTS):\n        p = lm[k]\n        ok = vis(p) > 0.5 and -0.05 < p.x < 1.05 and -0.05 < p.y < 1.05\n        f[2 * i] = min(4, max(-4, -(p.x - cx) / sc)) if ok else 0\n        f[2 * i + 1] = min(4, max(-4, (p.y - cy) / sc)) if ok else 4\n    return f\n\n\ndef _hand_feature(lm):\n    \"\"\"손 관절 21개 → 손 모양 특징 42개 (웹과 같은 계산). 손목이 원점, 손목~가운뎃손가락 뿌리 길이가 1.\"\"\"\n    import numpy as np\n    if lm is None or len(lm) < 21:\n        return None\n    w, m = lm[0], lm[9]\n    sc = max(((m.x - w.x) ** 2 + (m.y - w.y) ** 2) ** 0.5, 0.01)\n    f = np.zeros(42, dtype=np.float32)\n    for i in range(21):\n        f[2 * i] = min(4, max(-4, -(lm[i].x - w.x) / sc))\n        f[2 * i + 1] = min(4, max(-4, (lm[i].y - w.y) / sc))\n    return f\n\n\ndef _pose_knn(f):\n    return _vec_knn(_learn_poses, f)\n\n\ndef _vec_knn(_learn_poses, f):\n    import numpy as np\n    if not _learn_poses:\n        return None\n    names, dists = [], []\n    for nm, mat in _learn_poses:\n        dists.append(((mat - f) ** 2).sum(axis=1))\n        names += [nm] * len(mat)\n    dists = np.concatenate(dists)\n    k = min(_KNN_K, len(dists))\n    top = np.argsort(dists)[:k]\n    votes, total = {}, {}\n    for i in top:\n        votes[names[i]] = votes.get(names[i], 0) + 1\n        total[names[i]] = total.get(names[i], 0) + float(dists[i])\n    best = max(votes, key=lambda n: (votes[n], -total[n]))\n    scores = {nm: round(votes.get(nm, 0) / k * 100) for nm, _ in _learn_poses}\n    return best, scores[best], scores\n\n\ndef is_pose(name):\n    \"\"\"학습한 자세가 name 인가? (확신도 60% 이상)\"\"\"\n    _cam.need(\"posel\")\n    p = _cam.pose_pred\n    return bool(p and p[0] == name and p[1] >= _CONF_MIN)\n\n\ndef pose_name():\n    _cam.need(\"posel\")\n    p = _cam.pose_pred\n    return p[0] if p and p[1] >= _CONF_MIN else \"\"\n\n\ndef pose_confidence(name):\n    _cam.need(\"posel\")\n    p = _cam.pose_pred\n    return p[2].get(name, 0) if p else 0\n\n\ndef is_hand_shape(name):\n    \"\"\"학습한 손 모양이 name 인가? (확신도 60% 이상)\"\"\"\n    _cam.need(\"handl\")\n    p = _cam.hand_pred\n    return bool(p and p[0] == name and p[1] >= _CONF_MIN)\n\n\ndef hand_shape_name():\n    _cam.need(\"handl\")\n    p = _cam.hand_pred\n    return p[0] if p and p[1] >= _CONF_MIN else \"\"\n\n\ndef hand_shape_confidence(name):\n    _cam.need(\"handl\")\n    p = _cam.hand_pred\n    return p[2].get(name, 0) if p else 0\n\n\ndef is_face_seen():\n    \"\"\"카메라에 얼굴이 보이는가?\"\"\"\n    _cam.need(\"facel\")\n    return _cam.face is not None\n\n\ndef is_face(name):\n    \"\"\"학습한 얼굴이 name 인가? (확신도 60% 이상) — 얼굴은 이 PC 안에서만 처리\"\"\"\n    _cam.need(\"facel\")\n    p = _cam.face_pred\n    return bool(p and p[0] == name and p[1] >= _CONF_MIN)\n\n\ndef face_name():\n    _cam.need(\"facel\")\n    p = _cam.face_pred\n    return p[0] if p and p[1] >= _CONF_MIN else \"\"\n\n\ndef face_confidence(name):\n    _cam.need(\"facel\")\n    p = _cam.face_pred\n    return p[2].get(name, 0) if p else 0\n\n\ndef is_learned(name):\n    \"\"\"학습한 사물이 name 인가? (확신도 60% 이상)\"\"\"\n    _cam.need(\"learn\")\n    p = _cam.pred\n    return bool(p and p[0] == name and p[1] >= _CONF_MIN)\n\n\ndef learned_name():\n    _cam.need(\"learn\")\n    p = _cam.pred\n    return p[0] if p and p[1] >= _CONF_MIN else \"\"\n\n\ndef learned_confidence(name):\n    _cam.need(\"learn\")\n    p = _cam.pred\n    return p[2].get(name, 0) if p else 0\n\n\n# ---------------------------------------------------------------- 이벤트 데코레이터\ndef on_start(fn):\n    _handlers[\"start\"].append(fn)\n    return fn\n\n\ndef on_button(fn):\n    _handlers[\"button\"].append({\"fn\": fn, \"busy\": False})\n    return fn\n\n\ndef on_key(key):\n    \"\"\"@on_key('space') — PC 키보드의 키를 누를 때마다 실행\"\"\"\n    def deco(fn):\n        _handlers[\"key\"].append({\"key\": key, \"fn\": fn, \"busy\": False})\n        return fn\n    return deco\n\n\ndef when(condition):\n    def deco(fn):\n        _handlers[\"when\"].append({\"cond\": condition, \"fn\": fn, \"busy\": False, \"prev\": True})\n        return fn\n    return deco\n\n\ndef _thread(fn, holder=None):\n    def target():\n        try:\n            fn()\n        except _Stopped:\n            pass\n        except Exception as e:  # noqa: BLE001\n            print(f\"오류: {e!r}\")\n            _running.clear()\n        finally:\n            if holder is not None:\n                holder[\"busy\"] = False\n\n    t = threading.Thread(target=target, daemon=True)\n    t.start()\n    return t\n\n\ndef _fire(h):\n    if h[\"busy\"]:\n        return\n    h[\"busy\"] = True\n    _thread(h[\"fn\"], h)\n\n\ndef _safe(cond):\n    try:\n        return bool(cond())\n    except Exception:  # noqa: BLE001\n        return False\n\n\ndef _all_stop():\n    for k in (1, 2):\n        _m_on[k] = False\n        try:\n            _hub.output([k, 1, 1, 0])\n        except Exception:  # noqa: BLE001\n            pass\n    try:\n        _hub.output([5, 3, 0])\n    except Exception:  # noqa: BLE001\n        pass\n\n\ndef run(scan_timeout=15):\n    \"\"\"허브에 연결하고 등록된 이벤트 함수들을 실행합니다. Ctrl+C 로 멈춥니다.\"\"\"\n    global _hub\n    _hub = _Hub()\n    try:\n        _hub.call(_hub._connect(scan_timeout), timeout=scan_timeout + 20)\n    except Exception as e:  # noqa: BLE001\n        print(f\"연결 실패: {e}\")\n        return\n    reset_timer()\n    if _handlers[\"key\"]:\n        _start_keyboard()\n    _running.set()\n    starts = [_thread(fn) for fn in _handlers[\"start\"]]\n    for h in _handlers[\"when\"]:\n        h[\"prev\"] = _safe(h[\"cond\"])\n    has_events = bool(_handlers[\"button\"] or _handlers[\"when\"] or _handlers[\"key\"])\n    prev_btn = is_button_pressed()\n    try:\n        while _running.is_set():\n            btn = is_button_pressed()\n            if btn and not prev_btn:\n                for h in _handlers[\"button\"]:\n                    _fire(h)\n            prev_btn = btn\n            while _key_events:\n                k = _key_events.pop(0)\n                for h in _handlers[\"key\"]:\n                    if h[\"key\"] in (k, \"any\"):\n                        _fire(h)\n            for h in _handlers[\"when\"]:\n                c = _safe(h[\"cond\"])\n                if c and not h[\"prev\"]:\n                    _fire(h)\n                h[\"prev\"] = c\n            if not has_events and not any(t.is_alive() for t in starts):\n                break\n            if _cam.thread is not None:\n                _cam.show()\n            if not _hub.client.is_connected:\n                print(\"허브 연결이 끊어졌습니다.\")\n                break\n            time.sleep(0.025)\n    except KeyboardInterrupt:\n        print(\"\\n멈춤\")\n    finally:\n        _running.clear()\n        time.sleep(0.1)\n        _all_stop()\n        if _cam.thread is not None:\n            _cam.close()\n        _hub.disconnect()\n        print(\"프로그램 종료\")\n";</script>
+<script>window.WEDO2_PY = "\"\"\"\nwedo2.py — LEGO WeDo 2.0 허브를 Python 으로 제어하는 라이브러리\n(위두 메이커스에서 생성한 Python 코드를 그대로 실행하기 위한 짝 라이브러리)\n\n필요: Python 3.9+, `pip install bleak`\n     키보드 블록을 쓰면 `pip install pynput`\n     AI 카메라 블록을 쓰면 `pip install mediapipe opencv-python`\n사용 예:\n\n    from wedo2 import *\n\n    @on_start\n    def main():\n        light_color(GREEN)\n        motor_on_for(1, 2)\n\n    run()\n\"\"\"\nimport asyncio\nimport sys\nimport threading\nimport time\n\ntry:\n    from bleak import BleakClient, BleakScanner\nexcept ImportError:  # pragma: no cover\n    sys.exit(\"bleak 패키지가 필요합니다.  pip install bleak  를 먼저 실행하세요.\")\n\n__all__ = [\n    \"on_start\", \"on_button\", \"on_key\", \"when\", \"run\", \"is_key_pressed\",\n    \"Hub\", \"on_message\", \"send_message\", \"send_message_and_wait\",\n    \"motor_on\", \"motor_off\", \"motor_on_for\", \"motor_power\", \"motor_direction\", \"motor_reverse\",\n    \"light_color\", \"light_rgb\", \"light_off\", \"play_tone\", \"stop_sound\",\n    \"distance\", \"is_tilted\", \"tilt_angle\", \"is_button_pressed\", \"timer\", \"reset_timer\",\n    \"wait\", \"wait_until\", \"stop_all\",\n    \"ALL\", \"CLOCKWISE\", \"COUNTERCLOCKWISE\", \"UP\", \"DOWN\", \"LEFT\", \"RIGHT\", \"ANY\",\n    \"RED\", \"ORANGE\", \"YELLOW\", \"GREEN\", \"CYAN\", \"BLUE\", \"PURPLE\", \"PINK\", \"WHITE\",\n    # AI 카메라\n    \"BOTH\", \"is_person_seen\", \"is_arm_up\", \"body_x\", \"body_y\", \"elbow_angle\", \"shoulder_tilt\",\n    \"is_hand_seen\", \"is_gesture\", \"finger_count\", \"hand_x\", \"hand_y\",\n    \"is_object_seen\", \"object_x\", \"object_y\", \"object_count\",\n    \"is_color_seen\", \"color_x\", \"color_y\", \"color_size\",\n    # AI 학습\n    \"load_learning\", \"learn_color\", \"is_learned\", \"learned_name\", \"learned_confidence\",\n    \"is_pose\", \"pose_name\", \"pose_confidence\",\n    \"is_hand_shape\", \"hand_shape_name\", \"hand_shape_confidence\",\n    \"is_face_seen\", \"is_face\", \"face_name\", \"face_confidence\",\n    # 리스트\n    \"list_add\", \"list_insert\", \"list_replace\", \"list_delete\", \"list_item\", \"list_length\", \"list_contains\",\n    \"list_index\", \"list_sum\", \"list_average\", \"list_max\", \"list_min\", \"list_items\", \"list_from_text\",\n]\n\n# ---------------------------------------------------------------- 상수\nALL = 0\nCLOCKWISE, COUNTERCLOCKWISE = 1, -1\nUP, DOWN, LEFT, RIGHT, ANY = \"UP\", \"DOWN\", \"LEFT\", \"RIGHT\", \"ANY\"\nBOTH = \"BOTH\"\nRED = (255, 0, 0)\nORANGE = (255, 70, 0)\nYELLOW = (255, 190, 0)\nGREEN = (0, 255, 0)\nCYAN = (0, 200, 255)\nBLUE = (0, 0, 255)\nPURPLE = (140, 0, 255)\nPINK = (255, 0, 110)\nWHITE = (255, 255, 255)\n\n\ndef _u(short):\n    return f\"0000{short}-1212-efde-1523-785feabcd123\"\n\n\nSVC_DEVICE = _u(\"1523\")\nCH_BUTTON = _u(\"1526\")\nCH_ATTACHED_IO = _u(\"1527\")\nCH_INPUT_VALUES = _u(\"1560\")\nCH_INPUT_COMMAND = _u(\"1563\")\nCH_OUTPUT_COMMAND = _u(\"1565\")\nDEV_MOTOR, DEV_LED, DEV_TILT, DEV_DISTANCE = 1, 23, 34, 35\nTILT_THRESHOLD = 15\n\n\nclass _Stopped(Exception):\n    pass\n\n\n# ---------------------------------------------------------------- 허브 연결 (백그라운드 이벤트 루프)\nclass _Loop:\n    \"\"\"BLE 통신용 백그라운드 이벤트 루프 (허브 여러 대가 함께 씀)\"\"\"\n    loop = None\n\n    @classmethod\n    def get(cls):\n        if cls.loop is None:\n            cls.loop = asyncio.new_event_loop()\n            threading.Thread(target=cls.loop.run_forever, daemon=True).start()\n        return cls.loop\n\n\n_HUB_COLORS = [(0, 0, 255), (0, 255, 0), (140, 0, 255), (255, 190, 0), (0, 200, 255), (255, 255, 255)]\n_ORDINAL = {1: \"첫 번째\", 2: \"두 번째\", 3: \"세 번째\", 4: \"네 번째\", 5: \"다섯 번째\", 6: \"여섯 번째\"}\n\n\nclass _Conn:\n    \"\"\"허브 한 대와의 블루투스 연결\"\"\"\n    def __init__(self, index):\n        self.index = index\n        self.loop = _Loop.get()\n        self.client = None\n        self.address = None\n        self.ports = {1: None, 2: None}\n        self.distance = 0\n        self.tilt_x = 0\n        self.tilt_y = 0\n        self.button = False\n        self.lock = threading.Lock()\n        self.color = _HUB_COLORS[(index - 1) % len(_HUB_COLORS)]\n        self.last = {6: [6, 4, 3, *self.color]}  # 연결 직후 LED 는 허브 번호 색 (허브 1 파랑)\n\n    def call(self, coro, timeout=20):\n        return asyncio.run_coroutine_threadsafe(coro, self.loop).result(timeout)\n\n    async def _connect(self, timeout, exclude=(), name=None, many=False):\n        if many:\n            print(f\"허브 {self.index} 을(를) 찾는 중… ({_ORDINAL.get(self.index, str(self.index))} 허브의 초록 버튼을 눌러 주세요)\")\n        else:\n            print(\"WeDo 2.0 허브를 찾는 중… (허브의 초록 버튼을 눌러 주세요)\")\n\n        def match(d, adv):\n            if SVC_DEVICE.lower() not in [u.lower() for u in (adv.service_uuids or [])]:\n                return False\n            if d.address in exclude:\n                return False\n            return name is None or (d.name or adv.local_name or \"\") == name\n\n        dev = await BleakScanner.find_device_by_filter(match, timeout=timeout)\n        if dev is None:\n            raise RuntimeError(f\"허브 {self.index} 을(를) 찾지 못했습니다. 허브 버튼을 누르고 다시 실행하세요.\"\n                               if many else \"허브를 찾지 못했습니다. 허브 버튼을 누르고 다시 실행하세요.\")\n        self.address = dev.address\n        self.client = BleakClient(dev)\n        await self.client.connect()\n        await self.client.start_notify(CH_INPUT_VALUES, self._on_input)\n        await self.client.start_notify(CH_ATTACHED_IO, self._on_attached)\n        try:\n            await self.client.start_notify(CH_BUTTON, self._on_button)\n        except Exception:\n            pass\n        await self._write(CH_INPUT_COMMAND, [1, 2, 6, DEV_LED, 1, 1, 0, 0, 0, 0, 0])  # LED → RGB 모드\n        await self._write(CH_OUTPUT_COMMAND, [6, 4, 3, *self.color])  # 연결됨 표시: 허브 번호 색\n        await asyncio.sleep(0.5)  # 포트 정보 수신 대기\n        print(f\"연결됨{f' (허브 {self.index})' if many else ''}: {dev.name or dev.address}\")\n\n    async def _write(self, char, data):\n        await self.client.write_gatt_char(char, bytes(data))\n\n    def _on_attached(self, _sender, data):\n        port = data[0]\n        if port not in (1, 2):\n            return\n        dtype = data[3] if data[1] == 1 and len(data) > 3 else None\n        self.ports[port] = dtype\n        if dtype == DEV_DISTANCE:\n            self.loop.create_task(self._write(CH_INPUT_COMMAND, [1, 2, port, DEV_DISTANCE, 0, 1, 0, 0, 0, 1, 1]))\n        elif dtype == DEV_TILT:\n            self.loop.create_task(self._write(CH_INPUT_COMMAND, [1, 2, port, DEV_TILT, 0, 1, 0, 0, 0, 0, 1]))\n\n    def _on_input(self, _sender, data):\n        if len(data) < 3:\n            return\n        dtype = self.ports.get(data[1])\n        if dtype == DEV_DISTANCE:\n            self.distance = min(100, data[2])  # 센서가 0~100 (10 단위) 백분율로 보냄\n        elif dtype == DEV_TILT and len(data) >= 4:\n            self.tilt_x, self.tilt_y = data[2], data[3]\n\n    def _on_button(self, _sender, data):\n        self.button = data[0] == 1\n\n    @property\n    def connected(self):\n        return bool(self.client and self.client.is_connected)\n\n    def output(self, data):\n        if not self.connected:\n            return\n        # 모터·LED 는 같은 값이면 다시 보내지 않는다 (반복문 안에서 BLE 과부하 방지)\n        key = data[0] if data[0] in (1, 2, 6) else None\n        with self.lock:\n            if key is not None and self.last.get(key) == list(data):\n                return\n            if key is not None:\n                self.last[key] = list(data)\n            self.call(self._write(CH_OUTPUT_COMMAND, data))\n\n    def disconnect(self):\n        if self.connected:\n            try:\n                self.call(self.client.disconnect(), timeout=5)\n            except Exception:\n                pass\n\n\n_hubs = {}  # 번호 → Hub\n_running = threading.Event()\n_handlers = {\"start\": [], \"button\": [], \"when\": [], \"key\": [], \"msg\": []}\n_t0 = time.monotonic()\n_keys = set()\n_key_events = []  # 눌린 키 이름 대기열 (메인 루프에서 처리)\n_key_listener = None\n\n\ndef _check():\n    if not _running.is_set():\n        raise _Stopped()\n\n\ndef _ports(p):\n    return [1, 2] if int(p) == 0 else [max(1, min(2, int(p)))]\n\n\nclass Hub:\n    \"\"\"WeDo 2.0 허브 한 대.  허브 1 은 motor_on(…) 처럼 함수 이름만으로,\n    허브 2 부터는  hub2 = Hub(2)  로 만든 뒤  hub2.motor_on(…)  처럼 씁니다.\n    run() 을 하면 번호 순서대로 허브를 하나씩 찾습니다 (그 허브의 버튼을 눌러 주세요).\n    name=\"허브 이름\" 을 주면 그 이름의 허브만 연결합니다.\"\"\"\n\n    def __init__(self, index=1, name=None):\n        index = int(index)\n        if index < 1 or index > len(_HUB_COLORS):\n            raise ValueError(f\"허브 번호는 1~{len(_HUB_COLORS)} 입니다\")\n        self.index = index\n        self.name = name\n        self._conn = _Conn(index)\n        self._m_power = {1: 100, 2: 100}\n        self._m_dir = {1: 1, 2: 1}\n        self._m_on = {1: False, 2: False}\n        _hubs[index] = self\n\n    def __repr__(self):\n        return f\"Hub({self.index})\"\n\n    # --- 모터\n    def _send_motor(self, port):\n        if not self._m_on[port]:\n            val = 0\n        else:\n            p = max(0, min(100, float(self._m_power[port])))\n            val = 0 if p == 0 else round(10 + (p - 1) * 90 / 99)\n            val *= self._m_dir[port]\n        self._conn.output([port, 1, 1, int(val) & 0xFF])\n\n    def motor_on(self, port=ALL):\n        _check()\n        for k in _ports(port):\n            self._m_on[k] = True\n            self._send_motor(k)\n\n    def motor_off(self, port=ALL):\n        _check()\n        for k in _ports(port):\n            self._m_on[k] = False\n            self._conn.output([k, 1, 1, 127])  # 브레이크\n\n    def motor_on_for(self, port, seconds):\n        self.motor_on(port)\n        wait(seconds)\n        self.motor_off(port)\n\n    def motor_power(self, port, power):\n        _check()\n        for k in _ports(port):\n            self._m_power[k] = max(0, min(100, float(power)))\n            if self._m_on[k]:\n                self._send_motor(k)\n\n    def motor_direction(self, port, direction):\n        _check()\n        for k in _ports(port):\n            self._m_dir[k] = -1 if float(direction) < 0 else 1\n            if self._m_on[k]:\n                self._send_motor(k)\n\n    def motor_reverse(self, port=ALL):\n        _check()\n        for k in _ports(port):\n            self._m_dir[k] *= -1\n            if self._m_on[k]:\n                self._send_motor(k)\n\n    # --- 불빛 · 소리\n    def light_rgb(self, r, g, b):\n        _check()\n        c = [max(0, min(255, int(round(float(x))))) for x in (r, g, b)]\n        self._conn.output([6, 4, 3] + c)\n\n    def light_color(self, color):\n        self.light_rgb(*color)\n\n    def light_off(self):\n        self.light_rgb(0, 0, 0)\n\n    def play_tone(self, frequency, seconds):\n        _check()\n        f = max(20, min(20000, int(round(float(frequency)))))\n        ms = max(0, min(65535, int(round(float(seconds) * 1000))))\n        self._conn.output([5, 2, 4, f & 0xFF, (f >> 8) & 0xFF, ms & 0xFF, (ms >> 8) & 0xFF])\n        wait(ms / 1000)\n\n    def stop_sound(self):\n        _check()\n        self._conn.output([5, 3, 0])\n\n    # --- 센서\n    def distance(self):\n        return round(self._conn.distance)\n\n    def tilt_angle(self, direction):\n        x, y = self._conn.tilt_x, self._conn.tilt_y\n        if direction == UP:\n            return 256 - y if y > 45 else -y\n        if direction == DOWN:\n            return y - 256 if y > 45 else y\n        if direction == LEFT:\n            return 256 - x if x > 45 else -x\n        if direction == RIGHT:\n            return x - 256 if x > 45 else x\n        return 0\n\n    def is_tilted(self, direction=ANY):\n        if direction == ANY:\n            return any(self.tilt_angle(d) >= TILT_THRESHOLD for d in (UP, DOWN, LEFT, RIGHT))\n        return self.tilt_angle(direction) >= TILT_THRESHOLD\n\n    def is_button_pressed(self):\n        return bool(self._conn.button)\n\n    # --- 이벤트\n    def on_button(self, fn):\n        \"\"\"@hub2.on_button — 이 허브의 버튼을 누를 때마다 실행\"\"\"\n        _handlers[\"button\"].append({\"fn\": fn, \"busy\": False, \"hub\": self, \"prev\": False})\n        return fn\n\n    def _all_stop(self):\n        for k in (1, 2):\n            self._m_on[k] = False\n            try:\n                self._conn.output([k, 1, 1, 0])\n            except Exception:  # noqa: BLE001\n                pass\n        try:\n            self._conn.output([5, 3, 0])\n        except Exception:  # noqa: BLE001\n            pass\n\n\ndef _h1():\n    return _hubs.get(1) or Hub(1)\n\n\n# ---------------------------------------------------------------- 블록과 1:1 로 대응하는 함수 (허브 1)\ndef motor_on(port=ALL):\n    _h1().motor_on(port)\n\n\ndef motor_off(port=ALL):\n    _h1().motor_off(port)\n\n\ndef motor_on_for(port, seconds):\n    _h1().motor_on_for(port, seconds)\n\n\ndef motor_power(port, power):\n    _h1().motor_power(port, power)\n\n\ndef motor_direction(port, direction):\n    _h1().motor_direction(port, direction)\n\n\ndef motor_reverse(port=ALL):\n    _h1().motor_reverse(port)\n\n\ndef light_rgb(r, g, b):\n    _h1().light_rgb(r, g, b)\n\n\ndef light_color(color):\n    _h1().light_color(color)\n\n\ndef light_off():\n    _h1().light_off()\n\n\ndef play_tone(frequency, seconds):\n    _h1().play_tone(frequency, seconds)\n\n\ndef stop_sound():\n    _h1().stop_sound()\n\n\ndef distance():\n    return _h1().distance()\n\n\ndef tilt_angle(direction):\n    return _h1().tilt_angle(direction)\n\n\ndef is_tilted(direction=ANY):\n    return _h1().is_tilted(direction)\n\n\ndef is_button_pressed():\n    return _h1().is_button_pressed()\n\n\n# ---------------------------------------------------------------- 리스트 (번호는 1부터 · 없는 번호는 0 / 무시)\ndef _lst(l):\n    return l if isinstance(l, list) else []\n\n\ndef _num(i):\n    try:\n        return int(float(i))\n    except (TypeError, ValueError):\n        return 0\n\n\ndef list_add(l, x):\n    l = _lst(l)\n    l.append(x)\n    return l\n\n\ndef list_insert(l, i, x):\n    l = _lst(l)\n    l.insert(max(0, min(len(l), _num(i) - 1)), x)\n    return l\n\n\ndef list_replace(l, i, x):\n    l = _lst(l)\n    i = _num(i)\n    if 1 <= i <= len(l):\n        l[i - 1] = x\n    return l\n\n\ndef list_delete(l, i):\n    l = _lst(l)\n    i = _num(i)\n    if 1 <= i <= len(l):\n        del l[i - 1]\n    return l\n\n\ndef list_item(l, i):\n    l = _lst(l)\n    i = _num(i)\n    return l[i - 1] if 1 <= i <= len(l) else 0\n\n\ndef list_length(l):\n    return len(_lst(l))\n\n\ndef _same(a, b):\n    return a == b or (type(a) != type(b) and str(a) == str(b))\n\n\ndef list_contains(l, x):\n    return any(_same(y, x) for y in _lst(l))\n\n\ndef list_index(l, x):\n    for k, y in enumerate(_lst(l)):\n        if _same(y, x):\n            return k + 1\n    return 0\n\n\ndef _nums(l):\n    return [y for y in _lst(l) if isinstance(y, (int, float)) and not isinstance(y, bool)]\n\n\ndef list_sum(l):\n    return sum(_nums(l))\n\n\ndef list_average(l):\n    a = _nums(l)\n    return sum(a) / len(a) if a else 0\n\n\ndef list_max(l):\n    a = _nums(l)\n    return max(a) if a else 0\n\n\ndef list_min(l):\n    a = _nums(l)\n    return min(a) if a else 0\n\n\ndef list_items(l):\n    return list(_lst(l))\n\n\ndef list_from_text(s):\n    out = []\n    for w in str(s).split(','):\n        w = w.strip()\n        if not w:\n            continue\n        try:\n            out.append(int(w))\n        except ValueError:\n            try:\n                out.append(float(w))\n            except ValueError:\n                out.append(w)\n    return out\n\n\n# ---------------------------------------------------------------- PC 키보드\ndef _key_name(key):\n    \"\"\"pynput 키 → 블록에서 쓰는 이름 ('space', 'up', 'a', '1' …). 한/영 상태와 무관하게 동작.\"\"\"\n    from pynput import keyboard as kb\n    special = {kb.Key.space: \"space\", kb.Key.enter: \"enter\", kb.Key.up: \"up\",\n               kb.Key.down: \"down\", kb.Key.left: \"left\", kb.Key.right: \"right\"}\n    if key in special:\n        return special[key]\n    vk = getattr(key, \"vk\", None)\n    if vk is not None:\n        if 65 <= vk <= 90:   # Windows 가상키 A~Z\n            return chr(vk).lower()\n        if 48 <= vk <= 57:\n            return chr(vk)\n        if 96 <= vk <= 105:  # 숫자 키패드\n            return str(vk - 96)\n    ch = getattr(key, \"char\", None)\n    if ch and ch.isascii() and ch.isalnum():\n        return ch.lower()\n    return None\n\n\ndef _start_keyboard():\n    global _key_listener\n    if _key_listener is not None:\n        return\n    try:\n        from pynput import keyboard as kb\n    except ImportError:\n        print(\"키보드 블록을 쓰려면  pip install pynput  을 먼저 실행하세요.\")\n        return\n\n    def press(key):\n        k = _key_name(key)\n        if k and k not in _keys:\n            _keys.add(k)\n            _key_events.append(k)\n\n    def release(key):\n        _keys.discard(_key_name(key))\n\n    _key_listener = kb.Listener(on_press=press, on_release=release)\n    _key_listener.daemon = True\n    _key_listener.start()\n\n\ndef is_key_pressed(key=\"any\"):\n    _start_keyboard()\n    return bool(_keys) if key == \"any\" else key in _keys\n\n\ndef timer():\n    return round(time.monotonic() - _t0, 2)\n\n\ndef reset_timer():\n    global _t0\n    _t0 = time.monotonic()\n\n\ndef wait(seconds):\n    _check()\n    end = time.monotonic() + max(0.0, float(seconds))\n    while True:\n        left = end - time.monotonic()\n        if left <= 0:\n            break\n        time.sleep(min(left, 0.04))\n        _check()\n\n\ndef wait_until(condition):\n    _check()\n    while not condition():\n        time.sleep(0.02)\n        _check()\n\n\ndef stop_all():\n    _running.clear()\n    raise _Stopped()\n\n\n\n# ---------------------------------------------------------------- AI 카메라 (mediapipe + opencv)\n# 웹의 위두 메이커스와 같은 규칙: 거울 화면 기준 x 0(왼쪽)~100(오른쪽), y 0(아래)~100(위), 안 보이면 -1\n_MODEL_URLS = {\n    \"pose\": \"https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task\",\n    \"hand\": \"https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task\",\n    \"object\": \"https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/int8/1/efficientdet_lite0.tflite\",\n    \"learn\": \"https://storage.googleapis.com/mediapipe-models/image_embedder/mobilenet_v3_small/float32/1/mobilenet_v3_small.tflite\",\n    \"face\": \"https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite\",\n}\n_FACE_SIZE, _FACE_PAD = 112, 1.4   # 웹과 같은 얼굴 자르기\n_KNN_K, _CONF_MIN = 7, 60\n_learn_classes = []   # [(name, numpy 배열 N×D)]\n_learn_colors = {}    # name → (hue, hue_range, min_s, min_v)\n_learn_poses = []     # [(name, numpy 배열 N×26)]  자세 학습\n_learn_hands = []     # [(name, numpy 배열 N×42)]  손 모양 학습\n_learn_faces = []     # [(name, numpy 배열 N×D)]  얼굴 학습 (사진 없이 특징 숫자만)\n_POSE_PTS = (0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28)\n_BODY = {\"NOSE\": 0, \"LEFT_SHOULDER\": 11, \"RIGHT_SHOULDER\": 12, \"LEFT_ELBOW\": 13, \"RIGHT_ELBOW\": 14,\n         \"LEFT_WRIST\": 15, \"RIGHT_WRIST\": 16, \"LEFT_HIP\": 23, \"RIGHT_HIP\": 24, \"LEFT_KNEE\": 25,\n         \"RIGHT_KNEE\": 26, \"LEFT_ANKLE\": 27, \"RIGHT_ANKLE\": 28}\n_POSE_LINES = [(11, 12), (11, 13), (13, 15), (12, 14), (14, 16), (11, 23), (12, 24), (23, 24),\n               (23, 25), (25, 27), (24, 26), (26, 28)]\n_HAND_LINES = [(0, 1), (1, 2), (2, 3), (3, 4), (0, 5), (5, 6), (6, 7), (7, 8), (5, 9), (9, 10), (10, 11),\n               (11, 12), (9, 13), (13, 14), (14, 15), (15, 16), (13, 17), (17, 18), (18, 19), (19, 20), (0, 17)]\n_COLOR_RULES = {  # H 0~360, S·V 0~1\n    \"red\": lambda h, s, v: ((h < 15) | (h > 340)) & (s > 0.5) & (v > 0.3),\n    \"green\": lambda h, s, v: (h > 85) & (h < 160) & (s > 0.4) & (v > 0.25),\n    \"blue\": lambda h, s, v: (h > 195) & (h < 255) & (s > 0.45) & (v > 0.25),\n    \"yellow\": lambda h, s, v: (h > 42) & (h < 68) & (s > 0.45) & (v > 0.45),\n}\n\n\nclass _Camera:\n    def __init__(self):\n        self.lock = threading.Lock()\n        self.cap = None\n        self.tasks = {}\n        self.want = set()\n        self.pose = None\n        self.hand = None      # (landmarks, gesture)\n        self.objects = []     # dict(name, x, y, score, box)\n        self.colors = {}\n        self.view = None\n        self.thread = None\n        self.closed = False\n        self.done = set()   # 한 번 이상 처리된 기능\n        self.pred = None     # (클래스 이름, 확신도 %, {이름: %})\n        self.pose_pred = None  # 자세 학습 결과 (같은 형식)\n        self.hand_pred = None  # 손 모양 학습 결과 (같은 형식)\n        self.face = None       # 찾은 얼굴 상자 (x, y, w, h) — 원본 영상 좌표\n        self.face_pred = None  # 얼굴 학습 결과 (같은 형식)\n\n    # --- 준비 ---\n    def _libs(self):\n        try:\n            import cv2  # noqa: F401\n            import mediapipe  # noqa: F401\n        except ImportError:\n            raise SystemExit(\"AI 카메라 블록을 쓰려면  pip install mediapipe opencv-python  을 먼저 실행하세요.\")\n\n    def _model(self, mode):\n        import os\n        import urllib.request\n        folder = os.path.join(os.path.expanduser(\"~\"), \".wedo2_models\")\n        os.makedirs(folder, exist_ok=True)\n        path = os.path.join(folder, _MODEL_URLS[mode].rsplit(\"/\", 1)[1])\n        if not os.path.exists(path):\n            print(f\"AI 모델 받는 중… ({mode})\")\n            urllib.request.urlretrieve(_MODEL_URLS[mode], path + \".part\")\n            os.replace(path + \".part\", path)\n        return path\n\n    def need(self, mode):\n        if mode == \"posel\":\n            # 자세 학습은 스켈레톤 모델을 같이 씀\n            self.need(\"pose\")\n            self.want.add(\"posel\")\n            return\n        if mode == \"handl\":\n            # 손 모양 학습은 손 모델을 같이 씀\n            self.need(\"hand\")\n            self.want.add(\"handl\")\n            return\n        if mode == \"facel\":\n            # 얼굴 학습: 얼굴 찾기(face) + 잘라 낸 얼굴의 특징 추출(faceemb)\n            self.need(\"face\")\n            self.want.add(\"facel\")\n            return\n        if mode in self.want or self.closed:\n            return\n        self._libs()\n        with self.lock:\n            if mode in self.want:\n                return\n            import cv2\n            from mediapipe.tasks import python as mpt\n            from mediapipe.tasks.python import vision\n            if self.cap is None:\n                self.cap = cv2.VideoCapture(0)\n                if not self.cap.isOpened():\n                    raise RuntimeError(\"카메라를 열 수 없습니다.\")\n            if mode != \"color\":\n                base = mpt.BaseOptions(model_asset_path=self._model(mode))\n                video = vision.RunningMode.VIDEO\n                if mode == \"pose\":\n                    self.tasks[mode] = vision.PoseLandmarker.create_from_options(\n                        vision.PoseLandmarkerOptions(base_options=base, running_mode=video, num_poses=1))\n                elif mode == \"hand\":\n                    self.tasks[mode] = vision.GestureRecognizer.create_from_options(\n                        vision.GestureRecognizerOptions(base_options=base, running_mode=video, num_hands=1))\n                elif mode == \"learn\":\n                    self.tasks[mode] = vision.ImageEmbedder.create_from_options(\n                        vision.ImageEmbedderOptions(base_options=base, running_mode=video, l2_normalize=True, quantize=False))\n                elif mode == \"face\":\n                    self.tasks[mode] = vision.FaceDetector.create_from_options(\n                        vision.FaceDetectorOptions(base_options=base, running_mode=video, min_detection_confidence=0.5))\n                    self.tasks[\"faceemb\"] = vision.ImageEmbedder.create_from_options(\n                        vision.ImageEmbedderOptions(base_options=mpt.BaseOptions(model_asset_path=self._model(\"learn\")),\n                                                    running_mode=vision.RunningMode.IMAGE, l2_normalize=True, quantize=False))\n                else:\n                    self.tasks[mode] = vision.ObjectDetector.create_from_options(\n                        vision.ObjectDetectorOptions(base_options=base, running_mode=video,\n                                                     score_threshold=0.4, max_results=8))\n            self.want.add(mode)\n            if self.thread is None:\n                self.thread = threading.Thread(target=self._loop, daemon=True)\n                self.thread.start()\n        # 이 기능의 첫 결과가 나올 때까지 기다린다 (최대 5초)\n        end = time.monotonic() + 5\n        while mode not in self.done and time.monotonic() < end and not self.closed:\n            time.sleep(0.02)\n\n    # --- 매 프레임 ---\n    def _loop(self):\n        import cv2\n        import numpy as np\n        import mediapipe as mp\n        turn = 0\n        last_ts = 0\n        while not self.closed:\n            ok, frame = self.cap.read()\n            if not ok:\n                time.sleep(0.02)\n                continue\n            ts = max(last_ts + 1, int(time.monotonic() * 1000))\n            last_ts = ts\n            rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)\n            image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)\n            heavy = [m for m in (\"pose\", \"hand\", \"object\", \"learn\", \"face\") if m in self.want]\n            pick = heavy[turn % len(heavy)] if heavy else None\n            turn += 1\n            try:\n                if pick == \"pose\":\n                    r = self.tasks[\"pose\"].detect_for_video(image, ts)\n                    self.pose = r.pose_landmarks[0] if r.pose_landmarks else None\n                    if \"posel\" in self.want:\n                        f = _pose_feature(self.pose)\n                        self.pose_pred = _pose_knn(f) if f is not None else None\n                    self.done.add(\"pose\")\n                elif pick == \"hand\":\n                    r = self.tasks[\"hand\"].recognize_for_video(image, ts)\n                    if r.hand_landmarks:\n                        g = r.gestures[0][0].category_name if r.gestures and r.gestures[0] else \"None\"\n                        self.hand = (r.hand_landmarks[0], g)\n                    else:\n                        self.hand = None\n                    if \"handl\" in self.want:\n                        f = _hand_feature(self.hand[0]) if self.hand else None\n                        self.hand_pred = _vec_knn(_learn_hands, f) if f is not None else None\n                    self.done.add(\"hand\")\n                elif pick == \"face\":\n                    r = self.tasks[\"face\"].detect_for_video(image, ts)\n                    if r.detections:\n                        h, w = rgb.shape[:2]\n                        b = max(r.detections, key=lambda d: d.bounding_box.width * d.bounding_box.height).bounding_box\n                        cx, cy = b.origin_x + b.width / 2, b.origin_y + b.height / 2\n                        side = max(b.width, b.height) * _FACE_PAD\n                        x0, y0 = max(0, round(cx - side / 2)), max(0, round(cy - side / 2))\n                        x1, y1 = min(w, round(cx + side / 2)), min(h, round(cy + side / 2))\n                        crop = np.ascontiguousarray(cv2.resize(rgb[y0:y1, x0:x1], (_FACE_SIZE, _FACE_SIZE), interpolation=cv2.INTER_AREA))\n                        e = self.tasks[\"faceemb\"].embed(mp.Image(image_format=mp.ImageFormat.SRGB, data=crop))\n                        self.face = (x0, y0, x1 - x0, y1 - y0)\n                        if e.embeddings and _learn_faces:\n                            f = np.asarray(e.embeddings[0].embedding, dtype=np.float32)\n                            self.face_pred = _vec_knn(_learn_faces, f)\n                        else:\n                            self.face_pred = None\n                    else:\n                        self.face, self.face_pred = None, None\n                    self.done.add(\"face\")\n                elif pick == \"learn\":\n                    r = self.tasks[\"learn\"].embed_for_video(image, ts)\n                    if r.embeddings:\n                        self.pred = _knn(np.asarray(r.embeddings[0].embedding, dtype=np.float32))\n                    self.done.add(\"learn\")\n                elif pick == \"object\":\n                    r = self.tasks[\"object\"].detect_for_video(image, ts)\n                    h, w = frame.shape[:2]\n                    objs = []\n                    for d in r.detections:\n                        b, c = d.bounding_box, d.categories[0]\n                        cx, cy = (b.origin_x + b.width / 2) / w, (b.origin_y + b.height / 2) / h\n                        objs.append({\"name\": c.category_name, \"score\": c.score,\n                                     \"x\": round((1 - cx) * 100, 1), \"y\": round((1 - cy) * 100, 1),\n                                     \"box\": (b.origin_x, b.origin_y, b.width, b.height)})\n                    self.objects = objs\n                    self.done.add(\"object\")\n            except Exception:  # noqa: BLE001\n                pass\n            if \"color\" in self.want or _learn_colors:\n                small = cv2.flip(cv2.resize(frame, (80, 60)), 1)\n                hsv = cv2.cvtColor(small, cv2.COLOR_BGR2HSV).astype(np.float32)\n                H, S, V = hsv[..., 0] * 2, hsv[..., 1] / 255, hsv[..., 2] / 255\n                ys, xs = np.mgrid[0:60, 0:80]\n                out = {}\n                rules = dict(_COLOR_RULES)\n                for nm, (hue, hr, smin, vmin) in _learn_colors.items():\n                    dist = np.abs(H - hue) % 360\n                    dist = np.minimum(dist, 360 - dist)\n                    rules[nm] = (lambda d, r, a, b: (lambda h, s, v: (d <= r) & (s >= a) & (v >= b)))(dist, hr, smin, vmin)\n                for k, rule in rules.items():\n                    m = rule(H, S, V)\n                    n = int(m.sum())\n                    size = round(n / 4800 * 100, 1)\n                    if size >= 1.5:\n                        out[k] = {\"seen\": True, \"x\": round(xs[m].mean() / 79 * 100, 1),\n                                  \"y\": round(100 - ys[m].mean() / 59 * 100, 1), \"size\": size}\n                    else:\n                        out[k] = {\"seen\": False, \"x\": -1, \"y\": -1, \"size\": size}\n                self.colors = out\n                self.done.add(\"color\")\n            self.view = self._draw(frame)\n\n    def _draw(self, frame):\n        import cv2\n        h, w = frame.shape[:2]\n        img = cv2.flip(frame, 1)\n        P = lambda lm: (int((1 - lm.x) * w), int(lm.y * h))  # noqa: E731\n        if self.pose:\n            for a, b in _POSE_LINES:\n                if self.pose[a].visibility > 0.4 and self.pose[b].visibility > 0.4:\n                    cv2.line(img, P(self.pose[a]), P(self.pose[b]), (255, 229, 0), 3)\n            for i in _BODY.values():\n                if self.pose[i].visibility > 0.4:\n                    cv2.circle(img, P(self.pose[i]), 5, (255, 255, 255), -1)\n        if self.hand:\n            lm = self.hand[0]\n            for a, b in _HAND_LINES:\n                cv2.line(img, P(lm[a]), P(lm[b]), (10, 214, 255), 2)\n            cv2.putText(img, self.hand[1], (10, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.9, (10, 214, 255), 2)\n        if self.pred and self.pred[0]:\n            cv2.putText(img, f\"{self.pred[0]} {self.pred[1]}%\", (10, h - 16), cv2.FONT_HERSHEY_SIMPLEX, 0.9,\n                        (237, 58, 124) if self.pred[1] >= _CONF_MIN else (160, 160, 160), 2)\n        if self.hand_pred and self.hand_pred[0]:\n            cv2.putText(img, f\"hand: {self.hand_pred[0]} {self.hand_pred[1]}%\", (10, h - 76), cv2.FONT_HERSHEY_SIMPLEX, 0.9,\n                        (136, 148, 13) if self.hand_pred[1] >= _CONF_MIN else (160, 160, 160), 2)\n        if self.pose_pred and self.pose_pred[0]:\n            cv2.putText(img, f\"pose: {self.pose_pred[0]} {self.pose_pred[1]}%\", (10, h - 46), cv2.FONT_HERSHEY_SIMPLEX, 0.9,\n                        (12, 65, 194) if self.pose_pred[1] >= _CONF_MIN else (160, 160, 160), 2)\n        if self.face:\n            x, y, bw, bh = self.face\n            x = w - x - bw\n            ok = bool(self.face_pred and self.face_pred[1] >= _CONF_MIN)\n            col = (182, 114, 244) if ok else (230, 230, 230)\n            cv2.rectangle(img, (int(x), int(y)), (int(x + bw), int(y + bh)), col, 3)\n            if self.face_pred and self.face_pred[0]:\n                cv2.putText(img, f\"face: {self.face_pred[0]} {self.face_pred[1]}%\", (int(x), max(20, int(y) - 8)),\n                            cv2.FONT_HERSHEY_SIMPLEX, 0.8, col, 2)\n        for o in self.objects:\n            x, y, bw, bh = o[\"box\"]\n            x = w - x - bw\n            cv2.rectangle(img, (int(x), int(y)), (int(x + bw), int(y + bh)), (88, 209, 48), 2)\n            cv2.putText(img, f'{o[\"name\"]} {int(o[\"score\"] * 100)}%', (int(x), int(y) - 6),\n                        cv2.FONT_HERSHEY_SIMPLEX, 0.6, (88, 209, 48), 2)\n        for k, c in self.colors.items():\n            if c[\"seen\"]:\n                cv2.circle(img, (int(c[\"x\"] / 100 * w), int((1 - c[\"y\"] / 100) * h)), 12, (255, 255, 255), 3)\n        return img\n\n    def show(self):\n        \"\"\"메인 스레드에서 부른다 (macOS 는 창을 메인 스레드에서만 그릴 수 있음).\"\"\"\n        if self.view is None or self.closed:\n            return\n        import cv2\n        cv2.imshow(\"WeDo Makers - AI Camera (Q: close)\", self.view)\n        if cv2.waitKey(1) & 0xFF in (ord(\"q\"), ord(\"Q\")):\n            self.close()\n            _running.clear()\n\n    def close(self):\n        self.closed = True\n        if self.thread is not None:\n            self.thread.join(timeout=1)\n        for task in self.tasks.values():\n            try:\n                task.close()\n            except Exception:  # noqa: BLE001\n                pass\n        self.tasks = {}\n        try:\n            import cv2\n            if self.cap is not None:\n                self.cap.release()\n            cv2.destroyAllWindows()\n        except Exception:  # noqa: BLE001\n            pass\n\n    # --- 값 읽기 ---\n    def lm(self, part):\n        if not self.pose:\n            return None\n        L = self.pose[_BODY[part]]\n        return L if L.visibility >= 0.5 else None\n\n\n_cam = _Camera()\n\n\ndef _clamp100(v):\n    return round(max(0.0, min(100.0, v)), 1)\n\n\ndef is_person_seen():\n    _cam.need(\"pose\")\n    return any(_cam.lm(p) for p in (\"LEFT_SHOULDER\", \"RIGHT_SHOULDER\", \"NOSE\"))\n\n\ndef body_x(part):\n    _cam.need(\"pose\")\n    L = _cam.lm(part)\n    return _clamp100((1 - L.x) * 100) if L else -1\n\n\ndef body_y(part):\n    _cam.need(\"pose\")\n    L = _cam.lm(part)\n    return _clamp100((1 - L.y) * 100) if L else -1\n\n\ndef is_arm_up(side=RIGHT):\n    _cam.need(\"pose\")\n    if side == BOTH:\n        return is_arm_up(LEFT) and is_arm_up(RIGHT)\n    w, s = _cam.lm(side + \"_WRIST\"), _cam.lm(side + \"_SHOULDER\")\n    return bool(w and s and w.y < s.y - 0.05)\n\n\ndef elbow_angle(side=RIGHT):\n    import math\n    _cam.need(\"pose\")\n    s, e, w = _cam.lm(side + \"_SHOULDER\"), _cam.lm(side + \"_ELBOW\"), _cam.lm(side + \"_WRIST\")\n    if not (s and e and w):\n        return -1\n    a, b = (s.x - e.x, s.y - e.y), (w.x - e.x, w.y - e.y)\n    cos = (a[0] * b[0] + a[1] * b[1]) / ((math.hypot(*a) * math.hypot(*b)) or 1)\n    return round(math.degrees(math.acos(max(-1.0, min(1.0, cos)))))\n\n\ndef shoulder_tilt():\n    \"\"\"화면 오른쪽으로 몸을 기울이면 +, 왼쪽이면 − (도)\"\"\"\n    import math\n    _cam.need(\"pose\")\n    l, r = _cam.lm(\"LEFT_SHOULDER\"), _cam.lm(\"RIGHT_SHOULDER\")\n    if not (l and r):\n        return 0\n    L, R = (1 - l.x, l.y), (1 - r.x, r.y)\n    a, b = (L, R) if L[0] < R[0] else (R, L)\n    return round(math.degrees(math.atan2(b[1] - a[1], b[0] - a[0])))\n\n\ndef is_hand_seen():\n    _cam.need(\"hand\")\n    return _cam.hand is not None\n\n\ndef is_gesture(name):\n    \"\"\"'Closed_Fist', 'Open_Palm', 'Pointing_Up', 'Thumb_Up', 'Thumb_Down', 'Victory', 'ILoveYou'\"\"\"\n    _cam.need(\"hand\")\n    return bool(_cam.hand and _cam.hand[1] == name)\n\n\ndef finger_count():\n    import math\n    _cam.need(\"hand\")\n    if not _cam.hand:\n        return 0\n    lm = _cam.hand[0]\n    d = lambda a, b: math.hypot(lm[a].x - lm[b].x, lm[a].y - lm[b].y)  # noqa: E731\n    n = sum(1 for tip, pip in ((8, 6), (12, 10), (16, 14), (20, 18)) if d(tip, 0) > d(pip, 0) * 1.1)\n    if d(4, 9) > d(3, 9) * 1.12 and d(4, 17) > d(5, 17) * 0.9:\n        n += 1\n    return n\n\n\ndef hand_x():\n    _cam.need(\"hand\")\n    return _clamp100((1 - _cam.hand[0][9].x) * 100) if _cam.hand else -1\n\n\ndef hand_y():\n    _cam.need(\"hand\")\n    return _clamp100((1 - _cam.hand[0][9].y) * 100) if _cam.hand else -1\n\n\ndef _objs(name):\n    _cam.need(\"object\")\n    return sorted((o for o in _cam.objects if name == \"any\" or o[\"name\"] == name), key=lambda o: -o[\"score\"])\n\n\ndef is_object_seen(name):\n    \"\"\"COCO 이름: 'person', 'cup', 'bottle', 'sports ball', 'cell phone', 'book' … 또는 'any'\"\"\"\n    return bool(_objs(name))\n\n\ndef object_x(name):\n    o = _objs(name)\n    return o[0][\"x\"] if o else -1\n\n\ndef object_y(name):\n    o = _objs(name)\n    return o[0][\"y\"] if o else -1\n\n\ndef object_count(name):\n    return len(_objs(name))\n\n\ndef _color(name):\n    \"\"\"기본 색 'red'·'green'·'blue'·'yellow' 또는 learn_color 로 등록한 이름\"\"\"\n    _cam.need(\"color\")\n    return _cam.colors.get(name, {\"seen\": False, \"x\": -1, \"y\": -1, \"size\": 0})\n\n\ndef is_color_seen(name):\n    \"\"\"'red', 'green', 'blue', 'yellow'\"\"\"\n    return _color(name)[\"seen\"]\n\n\ndef color_x(name):\n    return _color(name)[\"x\"]\n\n\ndef color_y(name):\n    return _color(name)[\"y\"]\n\n\ndef color_size(name):\n    return _color(name)[\"size\"]\n\n\n\n# ---------------------------------------------------------------- AI 학습 (위두 메이커스 '학습 파일'과 같은 형식)\ndef load_learning(path):\n    \"\"\"위두 메이커스의 'Python용 학습 파일 저장' 으로 받은 .json 을 불러온다 (사물 학습 + 학습한 색).\"\"\"\n    import base64\n    import json\n    import os\n    import numpy as np\n    if not os.path.isabs(path):\n        main = sys.modules.get(\"__main__\")\n        base = os.path.dirname(os.path.abspath(getattr(main, \"__file__\", \"\") or \".\"))\n        if os.path.exists(os.path.join(base, path)):\n            path = os.path.join(base, path)\n    with open(path, encoding=\"utf-8\") as f:\n        data = json.load(f)\n    _learn_classes.clear()\n    for c in data.get(\"classes\", []):\n        rows = []\n        for b64 in c.get(\"samples\", []):\n            v = np.frombuffer(base64.b64decode(b64), dtype=np.int8).astype(np.float32) / 127\n            n = float(np.linalg.norm(v)) or 1.0\n            rows.append(v / n)\n        if len(rows) >= 3:\n            _learn_classes.append((c[\"name\"], np.stack(rows)))\n    for c in data.get(\"colors\", []):\n        learn_color(c[\"name\"], c[\"h\"], c[\"hr\"], c[\"smin\"], c[\"vmin\"])\n    _learn_poses.clear()\n    for c in data.get(\"poses\", []):\n        rows = [np.asarray(v, dtype=np.float32) for v in c.get(\"samples\", []) if len(v) == 2 * len(_POSE_PTS)]\n        if len(rows) >= 3:\n            _learn_poses.append((c[\"name\"], np.stack(rows)))\n    if len(_learn_poses) < 2:\n        _learn_poses.clear()   # 웹과 같이: 자세 2개 이상에 3개 이상씩 있어야 알아봄\n    _learn_hands.clear()\n    for c in data.get(\"hands\", []):\n        rows = [np.asarray(v, dtype=np.float32) for v in c.get(\"samples\", []) if len(v) == 42]\n        if len(rows) >= 3:\n            _learn_hands.append((c[\"name\"], np.stack(rows)))\n    if len(_learn_hands) < 2:\n        _learn_hands.clear()\n    _learn_faces.clear()\n    for c in data.get(\"faces\", []):\n        rows = []\n        for b64 in c.get(\"samples\", []):\n            v = np.frombuffer(base64.b64decode(b64), dtype=np.int8).astype(np.float32) / 127\n            n = float(np.linalg.norm(v)) or 1.0\n            rows.append(v / n)\n        if len(rows) >= 3:\n            _learn_faces.append((c[\"name\"], np.stack(rows)))\n    if len(_learn_faces) < 2:\n        _learn_faces.clear()\n    print(f\"학습 파일을 불러왔습니다: 사물 {len(_learn_classes)}개, 색 {len(data.get('colors', []))}개, \"\n          f\"자세 {len(_learn_poses)}개, 손 모양 {len(_learn_hands)}개, 얼굴 {len(_learn_faces)}명\")\n\n\ndef learn_color(name, hue, hue_range=14, min_s=0.3, min_v=0.2):\n    \"\"\"학습한 색 등록 — hue 0~360, hue_range ±도, min_s·min_v 0~1\"\"\"\n    _learn_colors[name] = (float(hue), float(hue_range), float(min_s), float(min_v))\n\n\ndef _knn(e):\n    import numpy as np\n    if not _learn_classes:\n        return None\n    names, sims = [], []\n    for nm, mat in _learn_classes:\n        sims.append(mat @ e)\n        names += [nm] * len(mat)\n    sims = np.concatenate(sims)\n    k = min(_KNN_K, len(sims))\n    top = np.argsort(-sims)[:k]\n    votes, total = {}, {}\n    for i in top:\n        votes[names[i]] = votes.get(names[i], 0) + 1\n        total[names[i]] = total.get(names[i], 0) + float(sims[i])\n    best = max(votes, key=lambda n: (votes[n], total[n]))\n    scores = {nm: round(votes.get(nm, 0) / k * 100) for nm, _ in _learn_classes}\n    return best, scores[best], scores\n\n\ndef _pose_feature(lm):\n    \"\"\"스켈레톤 → 자세 특징 26개 (위두 메이커스 웹 · 워드블럭 에디터와 같은 계산).\n    두 어깨 가운데가 원점, 어깨 너비가 1. 안 보이는 관절은 (0, 4). X 는 거울 화면 기준.\"\"\"\n    import numpy as np\n    if lm is None or len(lm) < 29:\n        return None\n    vis = lambda p: getattr(p, \"visibility\", 1.0) if getattr(p, \"visibility\", None) is not None else 1.0  # noqa: E731\n    ls, rs = lm[11], lm[12]\n    if vis(ls) < 0.5 or vis(rs) < 0.5:\n        return None\n    cx, cy = (ls.x + rs.x) / 2, (ls.y + rs.y) / 2\n    sc = max(((ls.x - rs.x) ** 2 + (ls.y - rs.y) ** 2) ** 0.5, 0.02)\n    f = np.zeros(2 * len(_POSE_PTS), dtype=np.float32)\n    for i, k in enumerate(_POSE_PTS):\n        p = lm[k]\n        ok = vis(p) > 0.5 and -0.05 < p.x < 1.05 and -0.05 < p.y < 1.05\n        f[2 * i] = min(4, max(-4, -(p.x - cx) / sc)) if ok else 0\n        f[2 * i + 1] = min(4, max(-4, (p.y - cy) / sc)) if ok else 4\n    return f\n\n\ndef _hand_feature(lm):\n    \"\"\"손 관절 21개 → 손 모양 특징 42개 (웹과 같은 계산). 손목이 원점, 손목~가운뎃손가락 뿌리 길이가 1.\"\"\"\n    import numpy as np\n    if lm is None or len(lm) < 21:\n        return None\n    w, m = lm[0], lm[9]\n    sc = max(((m.x - w.x) ** 2 + (m.y - w.y) ** 2) ** 0.5, 0.01)\n    f = np.zeros(42, dtype=np.float32)\n    for i in range(21):\n        f[2 * i] = min(4, max(-4, -(lm[i].x - w.x) / sc))\n        f[2 * i + 1] = min(4, max(-4, (lm[i].y - w.y) / sc))\n    return f\n\n\ndef _pose_knn(f):\n    return _vec_knn(_learn_poses, f)\n\n\ndef _vec_knn(_learn_poses, f):\n    import numpy as np\n    if not _learn_poses:\n        return None\n    names, dists = [], []\n    for nm, mat in _learn_poses:\n        dists.append(((mat - f) ** 2).sum(axis=1))\n        names += [nm] * len(mat)\n    dists = np.concatenate(dists)\n    k = min(_KNN_K, len(dists))\n    top = np.argsort(dists)[:k]\n    votes, total = {}, {}\n    for i in top:\n        votes[names[i]] = votes.get(names[i], 0) + 1\n        total[names[i]] = total.get(names[i], 0) + float(dists[i])\n    best = max(votes, key=lambda n: (votes[n], -total[n]))\n    scores = {nm: round(votes.get(nm, 0) / k * 100) for nm, _ in _learn_poses}\n    return best, scores[best], scores\n\n\ndef is_pose(name):\n    \"\"\"학습한 자세가 name 인가? (확신도 60% 이상)\"\"\"\n    _cam.need(\"posel\")\n    p = _cam.pose_pred\n    return bool(p and p[0] == name and p[1] >= _CONF_MIN)\n\n\ndef pose_name():\n    _cam.need(\"posel\")\n    p = _cam.pose_pred\n    return p[0] if p and p[1] >= _CONF_MIN else \"\"\n\n\ndef pose_confidence(name):\n    _cam.need(\"posel\")\n    p = _cam.pose_pred\n    return p[2].get(name, 0) if p else 0\n\n\ndef is_hand_shape(name):\n    \"\"\"학습한 손 모양이 name 인가? (확신도 60% 이상)\"\"\"\n    _cam.need(\"handl\")\n    p = _cam.hand_pred\n    return bool(p and p[0] == name and p[1] >= _CONF_MIN)\n\n\ndef hand_shape_name():\n    _cam.need(\"handl\")\n    p = _cam.hand_pred\n    return p[0] if p and p[1] >= _CONF_MIN else \"\"\n\n\ndef hand_shape_confidence(name):\n    _cam.need(\"handl\")\n    p = _cam.hand_pred\n    return p[2].get(name, 0) if p else 0\n\n\ndef is_face_seen():\n    \"\"\"카메라에 얼굴이 보이는가?\"\"\"\n    _cam.need(\"facel\")\n    return _cam.face is not None\n\n\ndef is_face(name):\n    \"\"\"학습한 얼굴이 name 인가? (확신도 60% 이상) — 얼굴은 이 PC 안에서만 처리\"\"\"\n    _cam.need(\"facel\")\n    p = _cam.face_pred\n    return bool(p and p[0] == name and p[1] >= _CONF_MIN)\n\n\ndef face_name():\n    _cam.need(\"facel\")\n    p = _cam.face_pred\n    return p[0] if p and p[1] >= _CONF_MIN else \"\"\n\n\ndef face_confidence(name):\n    _cam.need(\"facel\")\n    p = _cam.face_pred\n    return p[2].get(name, 0) if p else 0\n\n\ndef is_learned(name):\n    \"\"\"학습한 사물이 name 인가? (확신도 60% 이상)\"\"\"\n    _cam.need(\"learn\")\n    p = _cam.pred\n    return bool(p and p[0] == name and p[1] >= _CONF_MIN)\n\n\ndef learned_name():\n    _cam.need(\"learn\")\n    p = _cam.pred\n    return p[0] if p and p[1] >= _CONF_MIN else \"\"\n\n\ndef learned_confidence(name):\n    _cam.need(\"learn\")\n    p = _cam.pred\n    return p[2].get(name, 0) if p else 0\n\n\n# ---------------------------------------------------------------- 이벤트 데코레이터\ndef on_start(fn):\n    _handlers[\"start\"].append(fn)\n    return fn\n\n\ndef on_button(fn):\n    \"\"\"@on_button — 허브 1 의 버튼을 누를 때마다 실행 (다른 허브는 @hub2.on_button)\"\"\"\n    return _h1().on_button(fn)\n\n\ndef on_message(name):\n    \"\"\"@on_message('출발') — send_message('출발') 을 받을 때마다 실행 (PC 가 허브끼리 메시지를 전달)\"\"\"\n    def deco(fn):\n        _handlers[\"msg\"].append({\"name\": str(name), \"fn\": fn, \"busy\": False, \"thread\": None})\n        return fn\n    return deco\n\n\ndef send_message(name):\n    \"\"\"메시지를 보냅니다. 이 메시지를 기다리는 @on_message 함수들이 바로 실행됩니다.\"\"\"\n    _check()\n    threads = []\n    for h in _handlers[\"msg\"]:\n        if h[\"name\"] == str(name):\n            if h[\"busy\"] and h[\"thread\"] is not None:\n                threads.append(h[\"thread\"])\n                continue\n            h[\"busy\"] = True\n            h[\"thread\"] = _thread(h[\"fn\"], h)\n            threads.append(h[\"thread\"])\n    return threads\n\n\ndef send_message_and_wait(name):\n    \"\"\"메시지를 보내고, 받은 함수들이 모두 끝날 때까지 기다립니다.\"\"\"\n    for t in send_message(name):\n        while t.is_alive():\n            _check()\n            t.join(0.05)\n    _check()\n\n\ndef on_key(key):\n    \"\"\"@on_key('space') — PC 키보드의 키를 누를 때마다 실행\"\"\"\n    def deco(fn):\n        _handlers[\"key\"].append({\"key\": key, \"fn\": fn, \"busy\": False})\n        return fn\n    return deco\n\n\ndef when(condition):\n    def deco(fn):\n        _handlers[\"when\"].append({\"cond\": condition, \"fn\": fn, \"busy\": False, \"prev\": True})\n        return fn\n    return deco\n\n\ndef _thread(fn, holder=None):\n    def target():\n        try:\n            fn()\n        except _Stopped:\n            pass\n        except Exception as e:  # noqa: BLE001\n            print(f\"오류: {e!r}\")\n            _running.clear()\n        finally:\n            if holder is not None:\n                holder[\"busy\"] = False\n\n    t = threading.Thread(target=target, daemon=True)\n    t.start()\n    return t\n\n\ndef _fire(h):\n    if h[\"busy\"]:\n        return\n    h[\"busy\"] = True\n    _thread(h[\"fn\"], h)\n\n\ndef _safe(cond):\n    try:\n        return bool(cond())\n    except Exception:  # noqa: BLE001\n        return False\n\n\ndef _all_stop():\n    for h in list(_hubs.values()):\n        h._all_stop()\n\n\ndef run(scan_timeout=15):\n    \"\"\"허브에 연결하고 등록된 이벤트 함수들을 실행합니다. Ctrl+C 로 멈춥니다.\n    허브를 여러 대 쓰면 (hub2 = Hub(2) …) 번호 순서대로 하나씩 찾습니다.\"\"\"\n    _h1()\n    order = [_hubs[k] for k in sorted(_hubs)]\n    many = len(order) > 1\n    used = []\n    for h in order:\n        try:\n            h._conn.call(h._conn._connect(scan_timeout, exclude=tuple(used), name=h.name, many=many),\n                         timeout=scan_timeout + 20)\n            used.append(h._conn.address)\n        except Exception as e:  # noqa: BLE001\n            print(f\"연결 실패: {e}\")\n            for x in order:\n                x._conn.disconnect()\n            return\n    reset_timer()\n    if _handlers[\"key\"]:\n        _start_keyboard()\n    _running.set()\n    starts = [_thread(fn) for fn in _handlers[\"start\"]]\n    for h in _handlers[\"when\"]:\n        h[\"prev\"] = _safe(h[\"cond\"])\n    for h in _handlers[\"button\"]:\n        h[\"prev\"] = h[\"hub\"].is_button_pressed()\n    has_events = bool(_handlers[\"button\"] or _handlers[\"when\"] or _handlers[\"key\"] or _handlers[\"msg\"])\n    try:\n        while _running.is_set():\n            for h in _handlers[\"button\"]:  # 허브마다 따로\n                btn = h[\"hub\"].is_button_pressed()\n                if btn and not h[\"prev\"]:\n                    _fire(h)\n                h[\"prev\"] = btn\n            while _key_events:\n                k = _key_events.pop(0)\n                for h in _handlers[\"key\"]:\n                    if h[\"key\"] in (k, \"any\"):\n                        _fire(h)\n            for h in _handlers[\"when\"]:\n                c = _safe(h[\"cond\"])\n                if c and not h[\"prev\"]:\n                    _fire(h)\n                h[\"prev\"] = c\n            if not has_events and not any(t.is_alive() for t in starts):\n                break\n            if _cam.thread is not None:\n                _cam.show()\n            lost = [h for h in order if not h._conn.connected]\n            if lost:\n                print(f\"허브 {lost[0].index} 연결이 끊어졌습니다.\" if many else \"허브 연결이 끊어졌습니다.\")\n                break\n            time.sleep(0.025)\n    except KeyboardInterrupt:\n        print(\"\\n멈춤\")\n    finally:\n        _running.clear()\n        time.sleep(0.1)\n        _all_stop()\n        if _cam.thread is not None:\n            _cam.close()\n        for h in order:\n            h._conn.disconnect()\n        print(\"프로그램 종료\")\n";</script>
 <script>/* ===== 다국어: 한국어 · English · 日本語 · 简体中文 · Español ===== */
 (function () {
   const LANGS = [['ko', '한국어'], ['en', 'English'], ['ja', '日本語'], ['zh', '简体中文'], ['es', 'Español']];
@@ -5222,6 +5232,26 @@ return Blockly.Msg;
     install_tip: ['위두 메이커스를 이 PC에 앱으로 설치합니다. 바탕화면·시작 메뉴에서 바로 열 수 있고, 인터넷이 끊겨도 블록 코딩과 허브 연결을 쓸 수 있어요.', 'Install WeDo Makers as an app on this PC. Open it from the desktop or Start menu, and use block coding and the hub even offline.', 'WeDo Makers をこの PC にアプリとしてインストールします。デスクトップやスタートメニューからすぐ開け、インターネットが切れてもブロックコーディングとハブ接続が使えます。', '把 WeDo Makers 作为应用安装到这台电脑。可从桌面或开始菜单直接打开，断网时也能使用积木编程和连接集线器。', 'Instala WeDo Makers como app en este PC. Ábrela desde el escritorio o el menú Inicio y usa la programación por bloques y el hub incluso sin internet.'],
     install_done: ['앱으로 설치했어요! 바탕화면이나 시작 메뉴에서 「위두 메이커스」를 찾아 여세요.', 'Installed! Open “WeDo Makers” from your desktop or Start menu.', 'インストールしました！デスクトップやスタートメニューから「WeDo Makers」を開いてください。', '安装完成！请在桌面或开始菜单中打开“WeDo Makers”。', '¡Instalada! Abre «WeDo Makers» desde el escritorio o el menú Inicio.'],
     install_ios: ['iPhone·iPad: Safari 아래쪽 공유 버튼 → 「홈 화면에 추가」로 설치할 수 있어요. (단, 허브 블루투스 연결은 iOS에서 지원되지 않아요)', 'iPhone/iPad: tap Share in Safari → “Add to Home Screen”. (Hub Bluetooth is not supported on iOS.)', 'iPhone・iPad：Safari の共有ボタン →「ホーム画面に追加」でインストールできます。（iOS ではハブの Bluetooth 接続は使えません）', 'iPhone/iPad：在 Safari 中点分享 →“添加到主屏幕”。（iOS 不支持集线器蓝牙连接）', 'iPhone/iPad: en Safari pulsa Compartir → «Añadir a pantalla de inicio». (El Bluetooth del hub no funciona en iOS.)'],
+    /* ---------- 여러 허브 · 메시지 ---------- */
+    btn_connect_n: ['%1 연결', 'Connect %1', '%1 を接続', '连接%1', 'Conectar %1'],
+    btn_connected_n: ['%1 연결됨', '%1 connected', '%1 接続中', '%1 已连接', '%1 conectado'],
+    hub_word: ['허브', 'Hub', 'ハブ', '集线器', 'Hub'],
+    hub_virtual: ['가상', 'virtual', '仮想', '虚拟', 'virtual'],
+    hub_add: ['허브 추가', 'Add hub', 'ハブを追加', '添加集线器', 'Añadir hub'],
+    hub_add_tip: ['허브를 한 대 더 씁니다. 블록에 [허브 n] 칸이 생기고, 위쪽 연결 버튼은 지금 고른 허브를 연결해요.', 'Use one more hub. Blocks get a [Hub n] choice, and the Connect button connects the hub selected here.', 'ハブをもう 1 台使います。ブロックに［ハブ n］の欄が出て、上の接続ボタンはここで選んだハブを接続します。', '再使用一个集线器。积木上会出现［集线器 n］选项，上方的连接按钮会连接这里选中的集线器。', 'Usa un hub más. Los bloques tendrán la opción [Hub n] y el botón Conectar conecta el hub elegido aquí.'],
+    hub_remove: ['마지막 허브 빼기', 'Remove last hub', '最後のハブを外す', '移除最后一个集线器', 'Quitar el último hub'],
+    hub_max: ['허브는 최대 %1대까지 쓸 수 있어요.', 'You can use up to %1 hubs.', 'ハブは最大 %1 台まで使えます。', '最多可以使用 %1 个集线器。', 'Puedes usar hasta %1 hubs.'],
+    hub_in_use: ['허브 %1 을(를) 쓰는 블록이 있어서 뺄 수 없어요. 블록의 허브 번호를 먼저 바꿔 주세요.', 'Blocks still use Hub %1. Change their hub number first.', 'ハブ %1 を使うブロックがあるので外せません。先にブロックのハブ番号を変えてください。', '还有积木在使用集线器 %1，无法移除。请先修改积木的集线器编号。', 'Hay bloques que usan el Hub %1. Cambia primero su número de hub.'],
+    hub_dup: ['이미 다른 칸에 연결된 허브예요. 다른 허브를 골라 주세요.', 'That hub is already connected in another slot. Choose a different hub.', 'そのハブはすでに別の欄で接続されています。別のハブを選んでください。', '该集线器已在其他位置连接，请选择另一个集线器。', 'Ese hub ya está conectado en otra posición. Elige otro hub.'],
+    hub_missing: ['허브 %1 이(가) 없어요. 허브 패널에서 「허브 추가」를 눌러 주세요.', 'Hub %1 does not exist. Press “Add hub” in the Hub panel.', 'ハブ %1 がありません。ハブパネルで「ハブを追加」を押してください。', '没有集线器 %1。请在集线器面板中点“添加集线器”。', 'El Hub %1 no existe. Pulsa «Añadir hub» en el panel del hub.'],
+    py_hub_comment: ['허브 %1 (프로그램을 실행하면 %1번째로 찾은 허브)', 'hub %1 (hubs are found in order when the program starts)', 'ハブ %1（実行時に %1 番目に見つかったハブ）', '集线器 %1（运行时第 %1 个找到的集线器）', 'hub %1 (el hub número %1 encontrado al iniciar)'],
+    msg_label: ['메시지 (허브끼리 주고받기)', 'Messages (between hubs)', 'メッセージ（ハブどうしでやりとり）', '消息（集线器之间互传）', 'Mensajes (entre hubs)'],
+    msg_default: ['출발', 'go', 'スタート', '出发', 'salir'],
+    b_when_msg: ['메시지 %1 을(를) 받았을 때', 'when I receive %1', 'メッセージ %1 を受け取ったとき', '当收到消息 %1', 'al recibir %1'],
+    b_send_msg: ['메시지 %1 보내기', 'send message %1', 'メッセージ %1 を送る', '发送消息 %1', 'enviar mensaje %1'],
+    b_send_msg_wait: ['메시지 %1 보내고 기다리기', 'send message %1 and wait', 'メッセージ %1 を送って待つ', '发送消息 %1 并等待', 'enviar mensaje %1 y esperar'],
+    tt_msg: ['PC가 메시지를 모든 「받았을 때」 블록에 전달해요. 허브 1의 센서로 허브 2를 움직이는 것처럼 허브끼리 신호를 주고받을 때 써요.', 'The PC delivers the message to every “when I receive” block — use it to pass signals between hubs, e.g. Hub 1’s sensor moves Hub 2.', 'PC がメッセージをすべての「受け取ったとき」ブロックに届けます。ハブ 1 のセンサーでハブ 2 を動かすなど、ハブどうしの合図に使います。', '电脑会把消息传给所有“当收到消息”积木。可用于集线器之间传递信号，例如用集线器 1 的传感器让集线器 2 动起来。', 'El PC entrega el mensaje a todos los bloques «al recibir»: úsalo para pasar señales entre hubs, p. ej. el sensor del Hub 1 mueve el Hub 2.'],
+    tt_msg_wait: ['메시지를 보내고, 그 메시지를 받은 블록들이 모두 끝날 때까지 기다려요.', 'Sends the message and waits until all receiving scripts finish.', 'メッセージを送り、受け取ったブロックがすべて終わるまで待ちます。', '发送消息，并等待所有收到消息的积木执行完毕。', 'Envía el mensaje y espera a que terminen todos los bloques que lo reciben.'],
     lang_select: ['언어 선택', 'Language', '言語選択', '选择语言', 'Idioma'],
     py_title: ['Python 코드', 'Python code', 'Python コード', 'Python 代码', 'Código Python'],
     py_badge: ['자동 생성', 'auto', '自動生成', '自动生成', 'automático'],
@@ -5924,7 +5954,7 @@ return Blockly.Msg;
   const KEY_IDS = ['space', 'up', 'down', 'left', 'right', 'enter', 'any']
     .concat('abcdefghijklmnopqrstuvwxyz'.split('')).concat('0123456789'.split(''));
   const keyLabel = (k) => (k.length === 1 ? k.toUpperCase() : t('k_' + k));
-  const HATS = ['wedo_when_start', 'wedo_when_button', 'wedo_when_distance', 'wedo_when_tilt', 'wedo_when_key', 'wedo_when_cond'];
+  const HATS = ['wedo_when_start', 'wedo_when_button', 'wedo_when_distance', 'wedo_when_tilt', 'wedo_when_key', 'wedo_when_cond', 'wedo_when_msg'];
   // AI 카메라
   const BODY_PARTS = ['NOSE', 'LEFT_WRIST', 'RIGHT_WRIST', 'LEFT_ELBOW', 'RIGHT_ELBOW', 'LEFT_SHOULDER', 'RIGHT_SHOULDER', 'LEFT_HIP', 'RIGHT_HIP', 'LEFT_KNEE', 'RIGHT_KNEE', 'LEFT_ANKLE', 'RIGHT_ANKLE'];
   const GESTURES = ['Closed_Fist', 'Open_Palm', 'Pointing_Up', 'Thumb_Up', 'Thumb_Down', 'Victory', 'ILoveYou'];
@@ -5984,6 +6014,44 @@ return Blockly.Msg;
   };
   if (!Blockly.registry.hasItem(Blockly.registry.Type.FIELD, 'field_dyn')) Blockly.fieldRegistry.register('field_dyn', FieldDyn);
 
+  /* ---- 여러 허브: 허브를 쓰는 블록 앞에 [허브 n ▼] 칸 (허브가 1대뿐이면 숨김) ---- */
+  const HUB_BLOCKS = ['wedo_motor_on_for', 'wedo_motor_on', 'wedo_motor_off', 'wedo_motor_power', 'wedo_motor_dir', 'wedo_motor_reverse',
+    'wedo_light_color', 'wedo_light_rgb', 'wedo_light_off', 'wedo_sound_note', 'wedo_sound_tone', 'wedo_sound_stop',
+    'wedo_distance', 'wedo_distance_cmp', 'wedo_tilt_is', 'wedo_tilt_angle', 'wedo_button',
+    'wedo_when_button', 'wedo_when_distance', 'wedo_when_tilt'];
+  window.WEDO_HUB_BLOCKS = HUB_BLOCKS;
+  window.WEDO_HUBS = window.WEDO_HUBS || { count: () => 1 };
+  const hubLabel = (n) => `${t('hub_word')} ${n}`;
+  function hubOptions() {
+    const cur = this && this.getValue && Number(this.getValue());
+    const n = Math.max(window.WEDO_HUBS.count(), cur || 1);
+    return Array.from({ length: n }, (_, i) => [hubLabel(i + 1), String(i + 1)]);
+  }
+  window.WEDO_HUB_FIELD_SYNC = function (block) {
+    const f = block.getField && block.getField('HUB');
+    if (!f) return;
+    const show = window.WEDO_HUBS.count() > 1 || f.getValue() !== '1';
+    if (f.isVisible() !== show) { f.setVisible(show); if (block.rendered) block.queueRender ? block.queueRender() : block.render(); }
+  };
+  function addHubField(type) {
+    const def = Blockly.Blocks[type];
+    if (!def || def.__hub) return;
+    const init = def.init;
+    def.init = function () {
+      init.call(this);
+      const f = new Blockly.FieldDropdown(hubOptions);
+      this.inputList[0].insertFieldAt(0, f, 'HUB');
+      f.setValue('1');
+      f.setVisible(window.WEDO_HUBS.count() > 1);
+    };
+    def.__hub = true;
+  }
+  // 허브 번호 → 코드 앞부분 (허브 1은 지금과 똑같은 코드)
+  const hubOf = (b) => { const f = b.getField && b.getField('HUB'); return f ? Math.max(1, Number(f.getValue()) || 1) : 1; };
+  const JH = (b) => (hubOf(b) === 1 ? 'W.' : `W.h(${hubOf(b)}).`);
+  const PH = (b) => (hubOf(b) === 1 ? '' : `hub${hubOf(b)}.`);
+  window.WEDO_HUB_OF = hubOf;
+
   // 언어가 바뀔 때마다 다시 정의 (블록 문장·선택지만 바뀌고, 저장 값은 그대로)
   function defineBlocks() {
     const PORTS = [[t('o_port1'), '1'], [t('o_port2'), '2']];
@@ -6012,6 +6080,9 @@ return Blockly.Msg;
       { type: 'wedo_when_key', message0: t('b_when_key'), args0: [DD('KEY', KEYS)], nextStatement: null, colour: C.event },
       { type: 'wedo_when_distance', message0: t('b_when_distance'), args0: [DD('OP', OPS), { type: 'field_number', name: 'VAL', value: 30, min: 0, max: 100 }], nextStatement: null, colour: C.event },
       { type: 'wedo_when_tilt', message0: t('b_when_tilt'), args0: [DD('DIR', TILTS_ANY)], nextStatement: null, colour: C.event },
+      { type: 'wedo_when_msg', message0: t('b_when_msg'), args0: [{ type: 'field_input', name: 'MSG', text: t('msg_default') }], nextStatement: null, colour: C.event, tooltip: t('tt_msg') },
+      st({ type: 'wedo_send_msg', message0: t('b_send_msg'), args0: [{ type: 'field_input', name: 'MSG', text: t('msg_default') }], colour: C.event, tooltip: t('tt_msg') }),
+      st({ type: 'wedo_send_msg_wait', message0: t('b_send_msg_wait'), args0: [{ type: 'field_input', name: 'MSG', text: t('msg_default') }], colour: C.event, tooltip: t('tt_msg_wait') }),
       st({ type: 'wedo_motor_on_for', message0: t('b_motor_on_for'), args0: [DD('PORT', MPORTS), NUM('SECS')], colour: C.motor }),
       st({ type: 'wedo_motor_on', message0: t('b_motor_on'), args0: [DD('PORT', MPORTS)], colour: C.motor }),
       st({ type: 'wedo_motor_off', message0: t('b_motor_off'), args0: [DD('PORT', MPORTS)], colour: C.motor }),
@@ -6099,6 +6170,7 @@ return Blockly.Msg;
       const init = def.init;
       def.init = function () { init.call(this); this.suppressPrefixSuffix = true; this.hat = 'cap'; };
     });
+    HUB_BLOCKS.forEach(addHubField);
   }
   defineBlocks();
 
@@ -6134,16 +6206,23 @@ return Blockly.Msg;
     return `${reg}(async (__t) => {\n${body}});\n`;
   };
   J.wedo_when_start = jsHat('W.onStart');
-  J.wedo_when_button = jsHat('W.onButton');
+  J.wedo_when_button = function (b, G) { return jsHat(JH(b) + 'onButton')(b, G); };
   J.wedo_when_distance = function (b, G) {
     const op = b.getFieldValue('OP') === 'LT' ? '<' : '>';
     const body = G.prefixLines(bodyOf(b, G), G.INDENT);
-    return `W.when(() => W.distance() ${op} ${Number(b.getFieldValue('VAL'))}, async (__t) => {\n${body}});\n`;
+    return `W.when(() => ${JH(b)}distance() ${op} ${Number(b.getFieldValue('VAL'))}, async (__t) => {\n${body}});\n`;
   };
   J.wedo_when_tilt = function (b, G) {
     const body = G.prefixLines(bodyOf(b, G), G.INDENT);
-    return `W.when(() => W.isTilted('${b.getFieldValue('DIR')}'), async (__t) => {\n${body}});\n`;
+    return `W.when(() => ${JH(b)}isTilted('${b.getFieldValue('DIR')}'), async (__t) => {\n${body}});\n`;
   };
+  // 메시지: PC 가 모든 허브의 프로그램에 전달
+  J.wedo_when_msg = function (b, G) {
+    const body = G.prefixLines(bodyOf(b, G), G.INDENT);
+    return `W.onMessage(${JSON.stringify(String(b.getFieldValue('MSG')).trim())}, async (__t) => {\n${body}});\n`;
+  };
+  J.wedo_send_msg = (b) => `W.sendMessage(${JSON.stringify(String(b.getFieldValue('MSG')).trim())});\n`;
+  J.wedo_send_msg_wait = (b) => `await W.sendMessageAndWait(${JSON.stringify(String(b.getFieldValue('MSG')).trim())});\n`;
   J.wedo_when_key = function (b, G) {
     const body = G.prefixLines(bodyOf(b, G), G.INDENT);
     return `W.onKey('${b.getFieldValue('KEY')}', async (__t) => {\n${body}});\n`;
@@ -6182,23 +6261,23 @@ return Blockly.Msg;
   J.wedo_cam_face_is = (b) => [`W.cam.faceIs(${q(b.getFieldValue('FACE'))})`, F];
   J.wedo_cam_face_name = () => ['W.cam.faceName()', F];
   J.wedo_cam_face_conf = (b) => [`W.cam.faceConf(${q(b.getFieldValue('FACE'))})`, F];
-  J.wedo_motor_on_for = (b, G) => `await W.motorOnFor(${b.getFieldValue('PORT')}, ${v(G, JO.NONE, b, 'SECS', '1')});\n`;
-  J.wedo_motor_on = (b) => `await W.motorOn(${b.getFieldValue('PORT')});\n`;
-  J.wedo_motor_off = (b) => `await W.motorOff(${b.getFieldValue('PORT')});\n`;
-  J.wedo_motor_power = (b, G) => `await W.motorPower(${b.getFieldValue('PORT')}, ${v(G, JO.NONE, b, 'POWER', '100')});\n`;
-  J.wedo_motor_dir = (b) => `await W.motorDirection(${b.getFieldValue('PORT')}, ${b.getFieldValue('DIR')});\n`;
-  J.wedo_motor_reverse = (b) => `await W.motorReverse(${b.getFieldValue('PORT')});\n`;
-  J.wedo_light_color = (b) => `await W.lightColor('${b.getFieldValue('COLOR')}');\n`;
-  J.wedo_light_rgb = (b, G) => `await W.lightRGB(${v(G, JO.NONE, b, 'R', '0')}, ${v(G, JO.NONE, b, 'G', '0')}, ${v(G, JO.NONE, b, 'B', '0')});\n`;
-  J.wedo_light_off = () => `await W.lightOff();\n`;
-  J.wedo_sound_note = (b, G) => `await W.playTone(${b.getFieldValue('NOTE')}, ${v(G, JO.NONE, b, 'SECS', '0.5')});\n`;
-  J.wedo_sound_tone = (b, G) => `await W.playTone(${v(G, JO.NONE, b, 'FREQ', '440')}, ${v(G, JO.NONE, b, 'SECS', '0.5')});\n`;
-  J.wedo_sound_stop = () => `await W.stopSound();\n`;
-  J.wedo_distance = () => ['W.distance()', JO.FUNCTION_CALL];
-  J.wedo_distance_cmp = (b, G) => [`(W.distance() ${b.getFieldValue('OP') === 'LT' ? '<' : '>'} ${v(G, JO.RELATIONAL, b, 'VAL', '0')})`, JO.ATOMIC];
-  J.wedo_tilt_is = (b) => [`W.isTilted('${b.getFieldValue('DIR')}')`, JO.FUNCTION_CALL];
-  J.wedo_tilt_angle = (b) => [`W.tiltAngle('${b.getFieldValue('DIR')}')`, JO.FUNCTION_CALL];
-  J.wedo_button = () => ['W.isButtonPressed()', JO.FUNCTION_CALL];
+  J.wedo_motor_on_for = (b, G) => `await ${JH(b)}motorOnFor(${b.getFieldValue('PORT')}, ${v(G, JO.NONE, b, 'SECS', '1')});\n`;
+  J.wedo_motor_on = (b) => `await ${JH(b)}motorOn(${b.getFieldValue('PORT')});\n`;
+  J.wedo_motor_off = (b) => `await ${JH(b)}motorOff(${b.getFieldValue('PORT')});\n`;
+  J.wedo_motor_power = (b, G) => `await ${JH(b)}motorPower(${b.getFieldValue('PORT')}, ${v(G, JO.NONE, b, 'POWER', '100')});\n`;
+  J.wedo_motor_dir = (b) => `await ${JH(b)}motorDirection(${b.getFieldValue('PORT')}, ${b.getFieldValue('DIR')});\n`;
+  J.wedo_motor_reverse = (b) => `await ${JH(b)}motorReverse(${b.getFieldValue('PORT')});\n`;
+  J.wedo_light_color = (b) => `await ${JH(b)}lightColor('${b.getFieldValue('COLOR')}');\n`;
+  J.wedo_light_rgb = (b, G) => `await ${JH(b)}lightRGB(${v(G, JO.NONE, b, 'R', '0')}, ${v(G, JO.NONE, b, 'G', '0')}, ${v(G, JO.NONE, b, 'B', '0')});\n`;
+  J.wedo_light_off = (b) => `await ${JH(b)}lightOff();\n`;
+  J.wedo_sound_note = (b, G) => `await ${JH(b)}playTone(${b.getFieldValue('NOTE')}, ${v(G, JO.NONE, b, 'SECS', '0.5')});\n`;
+  J.wedo_sound_tone = (b, G) => `await ${JH(b)}playTone(${v(G, JO.NONE, b, 'FREQ', '440')}, ${v(G, JO.NONE, b, 'SECS', '0.5')});\n`;
+  J.wedo_sound_stop = (b) => `await ${JH(b)}stopSound();\n`;
+  J.wedo_distance = (b) => [`${JH(b)}distance()`, JO.FUNCTION_CALL];
+  J.wedo_distance_cmp = (b, G) => [`(${JH(b)}distance() ${b.getFieldValue('OP') === 'LT' ? '<' : '>'} ${v(G, JO.RELATIONAL, b, 'VAL', '0')})`, JO.ATOMIC];
+  J.wedo_tilt_is = (b) => [`${JH(b)}isTilted('${b.getFieldValue('DIR')}')`, JO.FUNCTION_CALL];
+  J.wedo_tilt_angle = (b) => [`${JH(b)}tiltAngle('${b.getFieldValue('DIR')}')`, JO.FUNCTION_CALL];
+  J.wedo_button = (b) => [`${JH(b)}isButtonPressed()`, JO.FUNCTION_CALL];
   J.wedo_timer = () => ['W.timer()', JO.FUNCTION_CALL];
   J.wedo_reset_timer = () => 'W.resetTimer();\n';
   J.wedo_wait = (b, G) => `await W.wait(${v(G, JO.NONE, b, 'SECS', '1')});\n`;
@@ -6246,7 +6325,7 @@ return Blockly.Msg;
   /* ======================= Python (보기/내보내기용) ======================= */
   PY.INDENT = '    ';
   const P = PY.forBlock;
-  PY.addReservedWords('wedo2,on_start,on_button,on_key,is_key_pressed,when,run,motor_on,motor_off,motor_on_for,motor_power,' +
+  PY.addReservedWords('wedo2,Hub,hub1,hub2,hub3,hub4,hub5,hub6,on_message,send_message,send_message_and_wait,on_start,on_button,on_key,is_key_pressed,when,run,motor_on,motor_off,motor_on_for,motor_power,' +
     'motor_direction,motor_reverse,light_color,light_rgb,light_off,play_tone,stop_sound,distance,is_tilted,' +
     'tilt_angle,is_button_pressed,timer,reset_timer,wait,wait_until,stop_all,ALL,UP,DOWN,LEFT,RIGHT,ANY,' +
     'CLOCKWISE,COUNTERCLOCKWISE,BOTH,is_person_seen,is_arm_up,body_x,body_y,elbow_angle,shoulder_tilt,is_hand_seen,is_gesture,finger_count,hand_x,hand_y,' +
@@ -6263,14 +6342,17 @@ return Blockly.Msg;
     return `@${deco}\ndef ${fname}_${hatSeq}():\n${pyGlobals(b, G)}${body}\n`;
   };
   P.wedo_when_start = pyHat('on_start', 'when_started');
-  P.wedo_when_button = pyHat('on_button', 'when_button');
+  P.wedo_when_button = function (b, G) { return pyHat(PH(b) + 'on_button', 'when_button')(b, G); };
   P.wedo_when_distance = function (b, G) {
     const op = b.getFieldValue('OP') === 'LT' ? '<' : '>';
-    return pyHat(`when(lambda: distance() ${op} ${Number(b.getFieldValue('VAL'))})`, 'when_distance')(b, G);
+    return pyHat(`when(lambda: ${PH(b)}distance() ${op} ${Number(b.getFieldValue('VAL'))})`, 'when_distance')(b, G);
   };
   P.wedo_when_tilt = function (b, G) {
-    return pyHat(`when(lambda: is_tilted(${b.getFieldValue('DIR')}))`, 'when_tilted')(b, G);
+    return pyHat(`when(lambda: ${PH(b)}is_tilted(${b.getFieldValue('DIR')}))`, 'when_tilted')(b, G);
   };
+  P.wedo_when_msg = function (b, G) { return pyHat(`on_message(${pyStr(String(b.getFieldValue('MSG')).trim())})`, 'when_message')(b, G); };
+  P.wedo_send_msg = (b) => `send_message(${pyStr(String(b.getFieldValue('MSG')).trim())})\n`;
+  P.wedo_send_msg_wait = (b) => `send_message_and_wait(${pyStr(String(b.getFieldValue('MSG')).trim())})\n`;
   P.wedo_when_key = function (b, G) {
     return pyHat(`on_key('${b.getFieldValue('KEY')}')`, 'when_key')(b, G);
   };
@@ -6311,23 +6393,23 @@ return Blockly.Msg;
   P.wedo_cam_face_name = () => ['face_name()', PF];
   P.wedo_cam_face_conf = (b) => [`face_confidence(${pyStr(window.WEDO_LEARN.faceName(b.getFieldValue('FACE')))})`, PF];
   const pp = (p) => (p === '0' ? 'ALL' : p);
-  P.wedo_motor_on_for = (b, G) => `motor_on_for(${pp(b.getFieldValue('PORT'))}, ${v(G, PO.NONE, b, 'SECS', '1')})\n`;
-  P.wedo_motor_on = (b) => `motor_on(${pp(b.getFieldValue('PORT'))})\n`;
-  P.wedo_motor_off = (b) => `motor_off(${pp(b.getFieldValue('PORT'))})\n`;
-  P.wedo_motor_power = (b, G) => `motor_power(${pp(b.getFieldValue('PORT'))}, ${v(G, PO.NONE, b, 'POWER', '100')})\n`;
-  P.wedo_motor_dir = (b) => `motor_direction(${pp(b.getFieldValue('PORT'))}, ${b.getFieldValue('DIR') === '1' ? 'CLOCKWISE' : 'COUNTERCLOCKWISE'})\n`;
-  P.wedo_motor_reverse = (b) => `motor_reverse(${pp(b.getFieldValue('PORT'))})\n`;
-  P.wedo_light_color = (b) => `light_color(${b.getFieldValue('COLOR')})\n`;
-  P.wedo_light_rgb = (b, G) => `light_rgb(${v(G, PO.NONE, b, 'R', '0')}, ${v(G, PO.NONE, b, 'G', '0')}, ${v(G, PO.NONE, b, 'B', '0')})\n`;
-  P.wedo_light_off = () => 'light_off()\n';
-  P.wedo_sound_note = (b, G) => `play_tone(${b.getFieldValue('NOTE')}, ${v(G, PO.NONE, b, 'SECS', '0.5')})\n`;
-  P.wedo_sound_tone = (b, G) => `play_tone(${v(G, PO.NONE, b, 'FREQ', '440')}, ${v(G, PO.NONE, b, 'SECS', '0.5')})\n`;
-  P.wedo_sound_stop = () => 'stop_sound()\n';
-  P.wedo_distance = () => ['distance()', PO.FUNCTION_CALL];
-  P.wedo_distance_cmp = (b, G) => [`distance() ${b.getFieldValue('OP') === 'LT' ? '<' : '>'} ${v(G, PO.RELATIONAL, b, 'VAL', '0')}`, PO.RELATIONAL];
-  P.wedo_tilt_is = (b) => [`is_tilted(${b.getFieldValue('DIR')})`, PO.FUNCTION_CALL];
-  P.wedo_tilt_angle = (b) => [`tilt_angle(${b.getFieldValue('DIR')})`, PO.FUNCTION_CALL];
-  P.wedo_button = () => ['is_button_pressed()', PO.FUNCTION_CALL];
+  P.wedo_motor_on_for = (b, G) => `${PH(b)}motor_on_for(${pp(b.getFieldValue('PORT'))}, ${v(G, PO.NONE, b, 'SECS', '1')})\n`;
+  P.wedo_motor_on = (b) => `${PH(b)}motor_on(${pp(b.getFieldValue('PORT'))})\n`;
+  P.wedo_motor_off = (b) => `${PH(b)}motor_off(${pp(b.getFieldValue('PORT'))})\n`;
+  P.wedo_motor_power = (b, G) => `${PH(b)}motor_power(${pp(b.getFieldValue('PORT'))}, ${v(G, PO.NONE, b, 'POWER', '100')})\n`;
+  P.wedo_motor_dir = (b) => `${PH(b)}motor_direction(${pp(b.getFieldValue('PORT'))}, ${b.getFieldValue('DIR') === '1' ? 'CLOCKWISE' : 'COUNTERCLOCKWISE'})\n`;
+  P.wedo_motor_reverse = (b) => `${PH(b)}motor_reverse(${pp(b.getFieldValue('PORT'))})\n`;
+  P.wedo_light_color = (b) => `${PH(b)}light_color(${b.getFieldValue('COLOR')})\n`;
+  P.wedo_light_rgb = (b, G) => `${PH(b)}light_rgb(${v(G, PO.NONE, b, 'R', '0')}, ${v(G, PO.NONE, b, 'G', '0')}, ${v(G, PO.NONE, b, 'B', '0')})\n`;
+  P.wedo_light_off = (b) => `${PH(b)}light_off()\n`;
+  P.wedo_sound_note = (b, G) => `${PH(b)}play_tone(${b.getFieldValue('NOTE')}, ${v(G, PO.NONE, b, 'SECS', '0.5')})\n`;
+  P.wedo_sound_tone = (b, G) => `${PH(b)}play_tone(${v(G, PO.NONE, b, 'FREQ', '440')}, ${v(G, PO.NONE, b, 'SECS', '0.5')})\n`;
+  P.wedo_sound_stop = (b) => `${PH(b)}stop_sound()\n`;
+  P.wedo_distance = (b) => [`${PH(b)}distance()`, PO.FUNCTION_CALL];
+  P.wedo_distance_cmp = (b, G) => [`${PH(b)}distance() ${b.getFieldValue('OP') === 'LT' ? '<' : '>'} ${v(G, PO.RELATIONAL, b, 'VAL', '0')}`, PO.RELATIONAL];
+  P.wedo_tilt_is = (b) => [`${PH(b)}is_tilted(${b.getFieldValue('DIR')})`, PO.FUNCTION_CALL];
+  P.wedo_tilt_angle = (b) => [`${PH(b)}tilt_angle(${b.getFieldValue('DIR')})`, PO.FUNCTION_CALL];
+  P.wedo_button = (b) => [`${PH(b)}is_button_pressed()`, PO.FUNCTION_CALL];
   P.wedo_timer = () => ['timer()', PO.FUNCTION_CALL];
   P.wedo_reset_timer = () => 'reset_timer()\n';
   P.wedo_wait = (b, G) => `wait(${v(G, PO.NONE, b, 'SECS', '1')})\n`;
@@ -6374,14 +6456,18 @@ return Blockly.Msg;
     BLUE: [0, 0, 255], PURPLE: [140, 0, 255], PINK: [255, 0, 110], WHITE: [255, 255, 255]
   };
   const CONNECTED_RGB = [0, 0, 255];
+  // 허브가 여러 대일 때 연결 표시 색: 허브 1 파랑, 2 초록, 3 보라, 4 노랑, 5 하늘, 6 흰색
+  const HUB_COLORS = [[0, 0, 255], [0, 255, 0], [140, 0, 255], [255, 190, 0], [0, 200, 255], [255, 255, 255]];
+  const MAX_HUBS = HUB_COLORS.length;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
   const num = (x, d = 0) => { const n = Number(x); return Number.isFinite(n) ? n : d; };
 
   /* ---------------- 허브 ---------------- */
   class Hub extends EventTarget {
-    constructor() {
+    constructor(index = 1) {
       super();
+      this.index = index;
       this.device = null; this.chars = {}; this.queue = Promise.resolve(); this.last = {};
       this.state = {
         connected: false, name: '', battery: null,
@@ -6400,11 +6486,12 @@ return Blockly.Msg;
       return 'ok';
     }
 
-    async connect() {
+    async connect(usedIds = []) {
       const device = await navigator.bluetooth.requestDevice({
         filters: [{ services: [SVC_DEVICE] }],
         optionalServices: [SVC_IO, 'battery_service']
       });
+      if (usedIds.includes(device.id)) { const e = new Error('already connected'); e.name = 'AlreadyConnected'; throw e; }
       this.device = device;
       device.addEventListener('gattserverdisconnected', () => this._onDisconnect());
       const server = await device.gatt.connect();
@@ -6448,7 +6535,8 @@ return Blockly.Msg;
     }
 
     /* 연결 상태 표시: 블루투스로 연결되어 있으면 허브 LED 를 파랑으로 */
-    showConnected() { return this.connected ? this.setLED(...CONNECTED_RGB) : Promise.resolve(); }
+    get idColor() { return HUB_COLORS[(this.index - 1) % HUB_COLORS.length] || CONNECTED_RGB; }
+    showConnected() { return this.connected ? this.setLED(...this.idColor) : Promise.resolve(); }
 
     disconnect() { if (this.device && this.device.gatt.connected) this.device.gatt.disconnect(); }
 
@@ -6545,23 +6633,15 @@ return Blockly.Msg;
   class StopSignal extends Error { constructor() { super('stopped'); this.name = 'StopSignal'; } }
   const TILT_THRESHOLD = 15;
 
-  class Runtime extends EventTarget {
-    constructor(hub, ui) {
-      super();
-      this.hub = hub; this.ui = ui;
-      this.running = false; this.tid = 0;
+  /* 허브 한 대의 모터 상태와 블록 명령 */
+  class HubCtl {
+    constructor(rt, hub) {
+      this.rt = rt; this.hub = hub;
       this.mPower = { 1: 100, 2: 100 }; this.mDir = { 1: 1, 2: 1 }; this.mOn = { 1: false, 2: false };
       this.brakeTimers = {};
-      this.t0 = performance.now();
-      this.handlers = { start: [], button: [], when: [], key: [] };
-      this.active = new Set(); this.hlMap = new Map();
-      this.keys = new Set(); this.lastKey = '';
-      this.cam = null; // AI 카메라 (app.js 에서 연결)
     }
-    check() { if (!this.running) throw new StopSignal(); }
-    // 반복 한 바퀴마다 한 프레임(1/30초) 쉬기 — Scratch 와 같은 속도로 "점점 빨라지기" 같은 동작이 보이도록
-    async tick() { this.check(); await sleep(1000 / 30); this.check(); }
-
+    reset() { this.mPower = { 1: 100, 2: 100 }; this.mDir = { 1: 1, 2: 1 }; this.mOn = { 1: false, 2: false }; }
+    check() { this.rt.check(); }
     ports(p) { p = num(p); return p === 0 ? [1, 2] : [clamp(p, 1, 2)]; }
     _sendMotor(port) {
       clearTimeout(this.brakeTimers[port]);
@@ -6570,8 +6650,6 @@ return Blockly.Msg;
       const scaled = p === 0 ? 0 : Math.round(10 + (p - 1) * 90 / 99); // 낮은 파워에서도 돌도록 10~100 으로
       return this.hub.setMotor(port, this.mDir[port] * scaled);
     }
-
-    /* --- 블록 API --- */
     async motorOn(p) { this.check(); for (const k of this.ports(p)) { this.mOn[k] = true; await this._sendMotor(k); } }
     async motorOff(p) {
       this.check();
@@ -6581,7 +6659,7 @@ return Blockly.Msg;
         this.brakeTimers[k] = setTimeout(() => { if (!this.mOn[k]) this.hub.setMotor(k, 0); }, 1000);
       }
     }
-    async motorOnFor(p, s) { await this.motorOn(p); await this.wait(s); await this.motorOff(p); }
+    async motorOnFor(p, s) { await this.motorOn(p); await this.rt.wait(s); await this.motorOff(p); }
     async motorPower(p, pw) { this.check(); for (const k of this.ports(p)) { this.mPower[k] = clamp(num(pw), 0, 100); if (this.mOn[k]) await this._sendMotor(k); } }
     async motorDirection(p, d) { this.check(); for (const k of this.ports(p)) { this.mDir[k] = num(d) < 0 ? -1 : 1; if (this.mOn[k]) await this._sendMotor(k); } }
     async motorReverse(p) { this.check(); for (const k of this.ports(p)) { this.mDir[k] *= -1; if (this.mOn[k]) await this._sendMotor(k); } }
@@ -6593,8 +6671,8 @@ return Blockly.Msg;
       const freq = clamp(Math.round(num(f, 440)), 20, 20000);
       const ms = clamp(Math.round(num(s, 0.5) * 1000), 0, 65535);
       await this.hub.playTone(freq, ms);
-      if (!this.hub.connected) this.ui.beep(freq, ms);
-      await this.wait(ms / 1000);
+      if (!this.hub.connected) this.rt.ui.beep(freq, ms);
+      await this.rt.wait(ms / 1000);
       this.hub.state.tone = 0; this.hub.emit();
     }
     async stopSound() { this.check(); await this.hub.stopTone(); }
@@ -6605,6 +6683,67 @@ return Blockly.Msg;
       return this.hub.tiltAngle(dir) >= TILT_THRESHOLD;
     }
     isButtonPressed() { return !!this.hub.state.button; }
+    onButton(fn) { this.rt.handlers.button.push({ fn, busy: false, ctl: this }); }
+    stopAll() {
+      [1, 2].forEach((k) => { this.mOn[k] = false; clearTimeout(this.brakeTimers[k]); this.hub.setMotor(k, 0); });
+      this.hub.stopTone();
+      this.hub.showConnected(); // 프로그램이 끝나면 다시 '연결됨' 색으로
+    }
+  }
+
+  class Runtime extends EventTarget {
+    constructor(hubs, ui) {
+      super();
+      this.hubs = Array.isArray(hubs) ? hubs : [hubs]; this.ui = ui;
+      this.ctls = new Map();
+      this.running = false; this.tid = 0;
+      this.t0 = performance.now();
+      this.handlers = { start: [], button: [], when: [], key: [], msg: [] };
+      this.active = new Set(); this.hlMap = new Map();
+      this.keys = new Set(); this.lastKey = '';
+      this.cam = null; // AI 카메라 (app.js 에서 연결)
+    }
+    get hub() { return this.hubs[0]; }
+    /* 허브 n 번 (1부터) — 아직 없는 번호면 오류 */
+    h(n) {
+      n = Math.round(num(n, 1));
+      const hub = this.hubs[n - 1];
+      if (!hub) throw new Error(this.ui.t('hub_missing').replace('%1', n));
+      let c = this.ctls.get(hub);
+      if (!c) { c = new HubCtl(this, hub); this.ctls.set(hub, c); }
+      return c;
+    }
+    check() { if (!this.running) throw new StopSignal(); }
+    // 반복 한 바퀴마다 한 프레임(1/30초) 쉬기 — Scratch 와 같은 속도로 "점점 빨라지기" 같은 동작이 보이도록
+    async tick() { this.check(); await sleep(1000 / 30); this.check(); }
+
+    /* --- 블록 API (허브 1) — 다른 허브는 W.h(n).motorOn(…) --- */
+    get mOn() { return this.h(1).mOn; }
+    motorOn(p) { return this.h(1).motorOn(p); }
+    motorOff(p) { return this.h(1).motorOff(p); }
+    motorOnFor(p, s) { return this.h(1).motorOnFor(p, s); }
+    motorPower(p, pw) { return this.h(1).motorPower(p, pw); }
+    motorDirection(p, d) { return this.h(1).motorDirection(p, d); }
+    motorReverse(p) { return this.h(1).motorReverse(p); }
+    lightColor(n) { return this.h(1).lightColor(n); }
+    lightRGB(r, g, b) { return this.h(1).lightRGB(r, g, b); }
+    lightOff() { return this.h(1).lightOff(); }
+    playTone(f, s) { return this.h(1).playTone(f, s); }
+    stopSound() { return this.h(1).stopSound(); }
+    distance() { return this.h(1).distance(); }
+    tiltAngle(dir) { return this.h(1).tiltAngle(dir); }
+    isTilted(dir) { return this.h(1).isTilted(dir); }
+    isButtonPressed() { return this.h(1).isButtonPressed(); }
+
+    /* --- 메시지: PC 가 모든 허브의 프로그램에 전달 --- */
+    sendMessage(name) {
+      this.check();
+      name = String(name);
+      const hs = this.handlers.msg.filter((h) => h.name === name);
+      this.dispatchEvent(new CustomEvent('message', { detail: name }));
+      return hs.map((h) => { if (h.busy) return h.done || Promise.resolve(); h.busy = true; h.done = this._thread(h.fn).finally(() => { h.busy = false; h.done = null; }); return h.done; });
+    }
+    async sendMessageAndWait(name) { await Promise.all(this.sendMessage(name)); this.check(); }
     isKeyPressed(k) { return k === 'any' ? this.keys.size > 0 : this.keys.has(k); }
 
     /* --- 키보드: UI 에서 호출 --- */
@@ -6635,7 +6774,8 @@ return Blockly.Msg;
 
     /* --- 이벤트 등록 --- */
     onStart(fn) { this.handlers.start.push(fn); }
-    onButton(fn) { this.handlers.button.push({ fn, busy: false }); }
+    onButton(fn) { this.h(1).onButton(fn); }
+    onMessage(name, fn) { this.handlers.msg.push({ name: String(name), fn, busy: false }); }
     onKey(key, fn) { this.handlers.key.push({ key, fn, busy: false }); }
     when(cond, fn) { this.handlers.when.push({ cond, fn, prev: true, busy: false }); }
 
@@ -6660,14 +6800,14 @@ return Blockly.Msg;
     }
     _maybeFinish() {
       if (!this.running) return;
-      const hasEvents = this.handlers.button.length || this.handlers.when.length || this.handlers.key.length;
+      const hasEvents = this.handlers.button.length || this.handlers.when.length || this.handlers.key.length || this.handlers.msg.length;
       if (!hasEvents && this.active.size === 0) this.stop('done');
     }
 
     async run(code) {
       if (this.running) { this.stop('restart'); await sleep(120); }
-      this.handlers = { start: [], button: [], when: [], key: [] };
-      this.mPower = { 1: 100, 2: 100 }; this.mDir = { 1: 1, 2: 1 }; this.mOn = { 1: false, 2: false };
+      this.handlers = { start: [], button: [], when: [], key: [], msg: [] };
+      this.ctls.forEach((c) => c.reset());
       this.resetTimer(); this.vars = null;
       const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
       let setup;
@@ -6675,18 +6815,20 @@ return Blockly.Msg;
       this.running = true;
       this.dispatchEvent(new Event('state'));
       try { await setup(this); } catch (e) { this.ui.log(this.ui.t('err') + ': ' + e.message, 'err'); this.stop('error'); return; }
-      const total = this.handlers.start.length + this.handlers.button.length + this.handlers.when.length + this.handlers.key.length;
+      const total = this.handlers.start.length + this.handlers.button.length + this.handlers.when.length + this.handlers.key.length + this.handlers.msg.length;
       if (!total) { this.ui.log(this.ui.t('no_events'), 'warn'); this.stop('done'); return; }
       this.handlers.when.forEach((h) => { h.prev = !!safe(h.cond); });
       this.handlers.start.forEach((fn) => this._thread(fn));
       this._poll();
     }
     async _poll() {
-      let prevBtn = this.isButtonPressed();
+      this.handlers.button.forEach((h) => { h.prevBtn = h.ctl.isButtonPressed(); });
       while (this.running) {
-        const btn = this.isButtonPressed();
-        if (btn && !prevBtn) this.handlers.button.forEach((h) => this._fire(h));
-        prevBtn = btn;
+        for (const h of this.handlers.button) { // 허브마다 따로
+          const btn = h.ctl.isButtonPressed();
+          if (btn && !h.prevBtn) this._fire(h);
+          h.prevBtn = btn;
+        }
         for (const h of this.handlers.when) {
           const c = !!safe(h.cond);
           if (c && !h.prev) this._fire(h);
@@ -6703,9 +6845,7 @@ return Blockly.Msg;
     stop(reason) {
       const was = this.running;
       this.running = false;
-      [1, 2].forEach((k) => { this.mOn[k] = false; clearTimeout(this.brakeTimers[k]); this.hub.setMotor(k, 0); });
-      this.hub.stopTone();
-      this.hub.showConnected(); // 프로그램이 끝나면 다시 '연결됨(파랑)' 표시로
+      this.hubs.forEach((hub, i) => this.h(i + 1).stopAll());
       this.ui.clearHighlights();
       this.hlMap.clear();
       if (was) {
@@ -6716,7 +6856,7 @@ return Blockly.Msg;
   }
   function safe(fn) { try { return fn(); } catch (e) { return false; } }
 
-  window.WeDo = { Hub, Runtime, DEV, DEV_NAME, COLOR_RGB };
+  window.WeDo = { Hub, Runtime, DEV, DEV_NAME, COLOR_RGB, HUB_COLORS, MAX_HUBS };
 })();
 </script>
 <script>/* ===== AI 카메라: 스켈레톤(몸) · 자세 학습 · 손 모양 · 얼굴 학습 · 사물 · 색깔 인식 (MediaPipe Tasks Vision) =====
@@ -8184,6 +8324,36 @@ ${FACTS}`;
   const VERSION = '1.6.0';
   const REPORT_EMAIL = 'robot-league@naver.com';
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  // 여러 허브: 허브 목록 (1번부터). 화면은 hubSel 번째 허브를 보여 준다
+  const hubs = [new WeDo.Hub(1)];
+  let hubSel = 0;
+  let hub = hubs[0];
+  window.WEDO_HUBS = { count: () => hubs.length };
+  // 프로젝트를 불러오거나 블록을 붙여 넣기 전에, 그 안의 가장 큰 허브 번호만큼 허브 칸을 먼저 만든다
+  // (허브가 1대뿐일 때 '허브 3' 값을 고를 수 없어 허브 1로 바뀌는 것을 막음)
+  function maxHubIn(o) {
+    let m = 0;
+    const walk = (x) => {
+      if (!x || typeof x !== 'object') return;
+      if (Array.isArray(x)) { x.forEach(walk); return; }
+      if (x.fields && x.fields.HUB) m = Math.max(m, Number(x.fields.HUB) || 0);
+      Object.values(x).forEach(walk);
+    };
+    walk(o); return m;
+  }
+  function preHubs(n) { n = Math.min(n, WeDo.MAX_HUBS); while (hubs.length < n) addHub(true); }
+  ['workspaces', 'blocks'].forEach((k) => {
+    const ns = Blockly.serialization[k], fn = k === 'workspaces' ? 'load' : 'append';
+    const orig = ns[fn];
+    try { ns[fn] = function (state, ...rest) { try { preHubs(maxHubIn(state)); } catch (e) { /* 무시 */ } return orig.call(this, state, ...rest); }; } catch (e) { console.warn('hub preload', e); }
+  });
+  const origDom = Blockly.Xml.domToWorkspace;
+  try {
+    Blockly.Xml.domToWorkspace = function (xml, w) {
+      try { let m = 0; xml.querySelectorAll('field[name="HUB"]').forEach((f) => { m = Math.max(m, Number(f.textContent) || 0); }); preHubs(m); } catch (e) { /* 무시 */ }
+      return origDom.call(this, xml, w);
+    };
+  } catch (e) { console.warn('hub preload xml', e); }
 
   /* ---------- 대화상자 (sandbox 에서도 동작하도록 직접 구현) ---------- */
   const modalBg = $('#modalBg'), modal = $('#modal');
@@ -8266,7 +8436,9 @@ ${FACTS}`;
       contents: [
         { kind: 'category', name: t('cat_event'), colour: C.event, contents: [
           B('wedo_when_start'), B('wedo_when_button'), B('wedo_when_key'), B('wedo_when_distance'), B('wedo_when_tilt'),
-          B('wedo_when_cond', { COND: { block: { type: 'wedo_cam_arm_up', fields: { SIDE: 'RIGHT' } } } })] },
+          B('wedo_when_cond', { COND: { block: { type: 'wedo_cam_arm_up', fields: { SIDE: 'RIGHT' } } } }),
+          { kind: 'label', text: '✉ ' + t('msg_label') },
+          B('wedo_when_msg'), B('wedo_send_msg'), B('wedo_send_msg_wait')] },
         { kind: 'category', name: t('cat_motor'), colour: C.motor, contents: [
           B('wedo_motor_on_for', { SECS: n(1) }), B('wedo_motor_on'), B('wedo_motor_off'),
           B('wedo_motor_power', { POWER: n(50) }), B('wedo_motor_dir'), B('wedo_motor_reverse')] },
@@ -8400,6 +8572,7 @@ ${FACTS}`;
     ws.addChangeListener((e) => {
       if (e.type === Blockly.Events.VAR_CREATE || e.type === Blockly.Events.VAR_DELETE || e.type === Blockly.Events.VAR_RENAME || e.type === Blockly.Events.FINISHED_LOADING) renderVars();
       if (e.isUiEvent) return;
+      if (e.type === Blockly.Events.BLOCK_CREATE || e.type === Blockly.Events.FINISHED_LOADING) ensureHubsForBlocks();
       refreshCode();
       if (!suppressSave) autosave();
     });
@@ -8547,6 +8720,12 @@ ${FACTS}`;
     const usesFace = used.some((b) => /^wedo_cam_face_(is|name|conf)$/.test(b.type));
     const colorIds = new Set(used.map((b) => (b.getField('COLOR') && b.type.startsWith('wedo_cam_color') ? b.getFieldValue('COLOR') : '')).filter((v) => v.startsWith('u:')));
     const extra = [];
+    const hubNums = [...new Set(used.filter((b) => b.getField('HUB')).map((b) => window.WEDO_HUB_OF(b)))].sort((a, b) => a - b);
+    const maxHub = Math.max(1, ...hubNums);
+    if (maxHub > 1) {
+      // 허브 1 은 지금처럼 함수 이름만 (motor_on…), 허브 2부터는 hub2.motor_on…
+      for (let n = 2; n <= maxHub; n++) extra.push(`hub${n} = Hub(${n})  # ${t('py_hub_comment').replace('%1', n)}`);
+    }
     if ((usesLearned && cam.classes.length) || (usesPose && cam.poseClasses.length) || (usesHand && cam.handClasses.length) || (usesFace && cam.faceClasses.length)) extra.push(`load_learning('${learnFileName()}')`);
     cam.learnedColors.filter((c) => colorIds.has('u:' + c.id)).forEach((c) => {
       extra.push(`learn_color(${JSON.stringify(c.name)}, hue=${c.h}, hue_range=${c.hr}, min_s=${c.smin}, min_v=${c.vmin})`);
@@ -8619,7 +8798,7 @@ is_color_seen('red') / color_x('red') / color_size('red')
       `Lang: ${I18N.lang}`,
       `Browser: ${navigator.userAgent}`,
       `Bluetooth: ${'bluetooth' in navigator ? 'yes' : 'no'} · secure: ${window.isSecureContext}`,
-      `Hub: ${hub.connected ? hub.state.name + ' · ports ' + JSON.stringify(hub.state.ports) + ' · battery ' + hub.state.battery : 'not connected'}`,
+      ...hubs.map((h) => `Hub ${h.index}: ${h.connected ? h.state.name + ' · ports ' + JSON.stringify(h.state.ports) + ' · battery ' + h.state.battery : 'not connected'}`),
       `Page: ${location.href.split('#')[0]}`,
       `Learning: ${cam.classes.map((c) => c.name + '=' + c.samples.length).join(', ') || '-'} · colors ${cam.learnedColors.length} · trained ${!!cam.model} · poses ${cam.poseClasses.map((c) => c.name + '=' + c.samples.length).join(', ') || '-'}`,
       `Camera: ${cam.on ? 'on' : 'off'} · ${['pose', 'hand', 'object', 'color', 'learn', 'posel', 'handl', 'facel'].map((m) => m + '=' + cam.status(m) + (cam.errors[m] ? '(' + cam.errors[m] + ')' : '')).join(' ')}`,
@@ -8687,8 +8866,8 @@ is_color_seen('red') / color_x('red') / color_size('red')
   }
 
   /* ---------- 허브 + 런타임 ---------- */
-  const hub = new WeDo.Hub();
   const highlighted = new Set();
+  hubs.forEach(wireHub);
   const ui = {
     log, beep, t,
     highlight(id, on) {
@@ -8697,7 +8876,7 @@ is_color_seen('red') / color_x('red') / color_size('red')
     },
     clearHighlights() { highlighted.forEach((id) => { try { ws.highlightBlock(id, false); } catch (e) {} }); highlighted.clear(); }
   };
-  const rt = new WeDo.Runtime(hub, ui);
+  const rt = new WeDo.Runtime(hubs, ui);
   const cam = new WeCam.Camera();
   rt.cam = cam;
   rt.addEventListener('state', () => {
@@ -8743,8 +8922,9 @@ is_color_seen('red') / color_x('red') / color_size('red')
       starting = true;
       try { if (!(await prepareCamera(modes))) return; } finally { starting = false; }
     }
-    if (!hub.connected) toast(t('run_sim_toast'), 2000);
-    log(`▶ "${$('#projName').value}" ${t('run_log')}` + (hub.connected ? '' : t('run_sim_suffix')), 'sys');
+    const anyReal = hubs.some((h) => h.connected);
+    if (!anyReal) toast(t('run_sim_toast'), 2000);
+    log(`▶ "${$('#projName').value}" ${t('run_log')}` + (anyReal ? '' : t('run_sim_suffix')), 'sys');
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); // 스페이스가 버튼을 누르지 않도록
     rt.run(code);
   };
@@ -8752,21 +8932,91 @@ is_color_seen('red') / color_x('red') / color_size('red')
 
   const btnConnect = $('#btnConnect');
   btnConnect.onclick = async () => {
-    if (hub.connected) { rt.stop('user'); hub.disconnect(); return; }
+    const h = hub;
+    if (h.connected) { rt.stop('user'); h.disconnect(); return; }
     const sup = WeDo.Hub.support();
     if (sup !== 'ok') { showBtHelp(sup); return; }
     $('#connLabel').textContent = t('btn_connecting');
     try {
-      await hub.connect();
-      log(`${t('connected_log')}: ${hub.state.name}`, 'sys'); toast(t('connected_toast'));
+      await h.connect(hubs.filter((x) => x !== h && x.connected && x.device).map((x) => x.device.id));
+      const label = hubs.length > 1 ? `${hubName(h)} · ` : '';
+      log(`${t('connected_log')}: ${label}${h.state.name}`, 'sys'); toast(t('connected_toast'));
     } catch (e) {
       if (e && e.name === 'NotFoundError') { /* 사용자가 취소 */ }
+      else if (e && e.name === 'AlreadyConnected') { toast(t('hub_dup'), 4000); log(t('hub_dup'), 'warn'); }
       else if (e && (e.name === 'SecurityError' || /permission|policy|allowed/i.test(e.message))) showBtHelp('blocked', e);
       else { log(`${t('connect_fail')} (${e && e.message ? e.message : e})`, 'err'); toast(t('connect_fail')); }
     }
     renderHub();
   };
-  hub.addEventListener('disconnected', () => { rt.stop('user'); log(t('disconnected'), 'warn'); toast(t('disconnected')); });
+  /* ---------- 여러 허브 ---------- */
+  function hubName(h) { return `${t('hub_word')} ${h.index}`; }
+  function wireHub(h) {
+    h.addEventListener('disconnected', () => {
+      rt.stop('user');
+      const msg = hubs.length > 1 ? `${hubName(h)}: ${t('disconnected')}` : t('disconnected');
+      log(msg, 'warn'); toast(msg);
+    });
+    h.addEventListener('change', () => {
+      if (h === hub) scheduleRender();
+      else renderHubTabs();
+    });
+  }
+  function selectHub(i) {
+    hubSel = Math.max(0, Math.min(hubs.length - 1, i)); hub = hubs[hubSel];
+    renderHub();
+  }
+  function onHubCount() {
+    renderHub();
+    if (!ws) return;
+    ws.getAllBlocks(false).forEach((b) => window.WEDO_HUB_FIELD_SYNC(b));
+    try { ws.updateToolbox(buildToolbox()); ws.refreshToolboxSelection(); } catch (e) { /* 무시 */ }
+    refreshCode();
+  }
+  function addHub(silent) {
+    if (hubs.length >= WeDo.MAX_HUBS) { if (!silent) toast(t('hub_max').replace('%1', WeDo.MAX_HUBS)); return null; }
+    const h = new WeDo.Hub(hubs.length + 1);
+    hubs.push(h); wireHub(h);
+    if (!silent) selectHub(hubs.length - 1);
+    onHubCount();
+    return h;
+  }
+  function removeLastHub() {
+    if (hubs.length <= 1) return;
+    const h = hubs[hubs.length - 1];
+    const usedBy = ws && ws.getAllBlocks(false).some((b) => b.getField('HUB') && window.WEDO_HUB_OF(b) === h.index);
+    if (usedBy) { toast(t('hub_in_use').replace('%1', h.index), 4000); return; }
+    if (rt.running) rt.stop('user');
+    if (h.connected) h.disconnect();
+    hubs.pop();
+    if (hubSel >= hubs.length) hubSel = hubs.length - 1;
+    hub = hubs[hubSel];
+    onHubCount();
+  }
+  // 불러온 프로젝트가 허브 3 을 쓰면 허브 칸도 3 개로
+  function ensureHubsForBlocks() {
+    if (!ws) return;
+    let need = 1;
+    ws.getAllBlocks(false).forEach((b) => { if (b.getField('HUB')) need = Math.max(need, window.WEDO_HUB_OF(b)); });
+    need = Math.min(need, WeDo.MAX_HUBS);
+    if (need > hubs.length) { while (hubs.length < need) addHub(true); }
+    else ws.getAllBlocks(false).forEach((b) => window.WEDO_HUB_FIELD_SYNC(b));
+  }
+  function renderHubTabs() {
+    const box = $('#hubTabs');
+    if (!box) return;
+    const multi = hubs.length > 1;
+    box.innerHTML = hubs.map((h, i) => {
+      const [r, g, b] = h.idColor;
+      return `<button class="hubtab ${i === hubSel ? 'on' : ''} ${h.connected ? 'conn' : ''}" data-hub="${i}" title="${esc(h.connected ? h.state.name : t('chip_sim'))}">
+        <i style="--hc:rgb(${r},${g},${b})"></i>${esc(hubName(h))}${h.connected ? '' : ` <span class="muted">${esc(t('hub_virtual'))}</span>`}</button>`;
+    }).join('') +
+      `<button class="hubtab add" id="hubAdd" title="${esc(t('hub_add_tip'))}">＋ ${esc(t('hub_add'))}</button>` +
+      (multi ? `<button class="hubtab del" id="hubDel" title="${esc(t('hub_remove'))}">−</button>` : '');
+    box.querySelectorAll('[data-hub]').forEach((b) => (b.onclick = () => selectHub(Number(b.dataset.hub))));
+    $('#hubAdd').onclick = () => addHub(false);
+    if (multi) $('#hubDel').onclick = removeLastHub;
+  }
   function showBtHelp(kind, e) {
     openModal(`<h3>${t('bt_title')}</h3><p>${t('bt_' + kind)}</p><ul>${t('bt_tips')}</ul>
       ${e ? `<p class="muted">(${esc(e.name)}: ${esc(e.message)})</p>` : ''}${closeBtn()}`);
@@ -8794,8 +9044,11 @@ is_color_seen('red') / color_x('red') / color_size('red')
   }
   function renderHub() {
     const s = hub.state, c = hub.connected;
+    renderHubTabs();
     btnConnect.classList.toggle('on', c);
-    $('#connLabel').textContent = c ? t('btn_connected') : t('btn_connect');
+    const multi = hubs.length > 1;
+    $('#connLabel').textContent = multi ? t(c ? 'btn_connected_n' : 'btn_connect_n').replace('%1', hubName(hub)) : (c ? t('btn_connected') : t('btn_connect'));
+    if (multi) { const [r, g, b] = hub.idColor; btnConnect.style.setProperty('--hc', `rgb(${r},${g},${b})`); } else btnConnect.style.removeProperty('--hc');
     $('#modeChip').className = 'chip ' + (c ? 'real' : 'sim');
     $('#modeChip').textContent = c ? t('chip_real') : t('chip_sim');
     $('#hubName').innerHTML = c ? `<b>${esc(s.name)}</b>` : esc(t('hub_none'));
@@ -8825,7 +9078,7 @@ is_color_seen('red') / color_x('red') / color_size('red')
     });
   }
   let rq = false;
-  hub.addEventListener('change', () => { if (!rq) { rq = true; requestAnimationFrame(() => { rq = false; renderHub(); }); } });
+  function scheduleRender() { if (!rq) { rq = true; requestAnimationFrame(() => { rq = false; renderHub(); }); } }
 
   $('#distSlider').oninput = (e) => { if (!hub.connected) { hub.state.distance = Number(e.target.value); hub.emit(); } };
   document.querySelectorAll('#tiltPad button').forEach((bt) => (bt.onclick = () => { if (!hub.connected) hub.simSetTilt(bt.dataset.d, 30); }));
@@ -9233,7 +9486,7 @@ is_color_seen('red') / color_x('red') / color_size('red')
   /* ---------- AI 튜터 (점검·설명·미션은 AI 없이, 질문은 이 컴퓨터 안의 AI 로) ---------- */
   let lastErr = '';
   const tutor = new WeTutor.Tutor({
-    ws: () => ws, hub, cam, rt,
+    ws: () => ws, get hub() { return hub; }, hubs, cam, rt,
     pySrc: () => pySrc,
     lastError: () => lastErr,
     logs: () => [...document.querySelectorAll('#logs .log')].map((d) => d.textContent)
@@ -9464,7 +9717,7 @@ is_color_seen('red') / color_x('red') / color_size('red')
     if (e.isUiEvent) return;
     clearTimeout(tutorT); tutorT = setTimeout(() => { if (tmode === 'check' || tmode === 'missions') renderTutor(); }, 500);
   }
-  hub.addEventListener('change', () => { if (tmode === 'check') { clearTimeout(tutorT); tutorT = setTimeout(renderTutor, 500); } });
+  hubs[0].addEventListener('change', () => { if (tmode === 'check') { clearTimeout(tutorT); tutorT = setTimeout(renderTutor, 500); } });
   if (ai.engine) setTimeout(restoreAI, 800);
 
   /* ---------- 변수 모니터 (블록 화면 위에 떠 있는 창) ---------- */
@@ -9617,7 +9870,7 @@ is_color_seen('red') / color_x('red') / color_size('red')
   })();
   renderHub(); renderKeys(); renderVars(); renderCam(); renderCamRead(); renderTutor();
 
-  window.__wedo = { get ws() { return ws; }, hub, cam, rt, genJS, genPython, setLanguage, tutor, currentProject, get ms() { return multiselect; } };
+  window.__wedo = { get ws() { return ws; }, get hub() { return hub; }, hubs, addHub, selectHub, cam, rt, genJS, genPython, setLanguage, tutor, currentProject, get ms() { return multiselect; } };
   log(t('ready'), 'sys');
 })();
 </script>

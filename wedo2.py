@@ -28,6 +28,7 @@ except ImportError:  # pragma: no cover
 
 __all__ = [
     "on_start", "on_button", "on_key", "when", "run", "is_key_pressed",
+    "Hub", "on_message", "send_message", "send_message_and_wait",
     "motor_on", "motor_off", "motor_on_for", "motor_power", "motor_direction", "motor_reverse",
     "light_color", "light_rgb", "light_off", "play_tone", "stop_sound",
     "distance", "is_tilted", "tilt_angle", "is_button_pressed", "timer", "reset_timer",
@@ -84,31 +85,59 @@ class _Stopped(Exception):
 
 
 # ---------------------------------------------------------------- 허브 연결 (백그라운드 이벤트 루프)
-class _Hub:
-    def __init__(self):
-        self.loop = asyncio.new_event_loop()
-        self.thread = threading.Thread(target=self.loop.run_forever, daemon=True)
-        self.thread.start()
+class _Loop:
+    """BLE 통신용 백그라운드 이벤트 루프 (허브 여러 대가 함께 씀)"""
+    loop = None
+
+    @classmethod
+    def get(cls):
+        if cls.loop is None:
+            cls.loop = asyncio.new_event_loop()
+            threading.Thread(target=cls.loop.run_forever, daemon=True).start()
+        return cls.loop
+
+
+_HUB_COLORS = [(0, 0, 255), (0, 255, 0), (140, 0, 255), (255, 190, 0), (0, 200, 255), (255, 255, 255)]
+_ORDINAL = {1: "첫 번째", 2: "두 번째", 3: "세 번째", 4: "네 번째", 5: "다섯 번째", 6: "여섯 번째"}
+
+
+class _Conn:
+    """허브 한 대와의 블루투스 연결"""
+    def __init__(self, index):
+        self.index = index
+        self.loop = _Loop.get()
         self.client = None
+        self.address = None
         self.ports = {1: None, 2: None}
         self.distance = 0
         self.tilt_x = 0
         self.tilt_y = 0
         self.button = False
         self.lock = threading.Lock()
-        self.last = {6: [6, 4, 3, 0, 0, 255]}  # 연결 직후 LED 는 파랑
+        self.color = _HUB_COLORS[(index - 1) % len(_HUB_COLORS)]
+        self.last = {6: [6, 4, 3, *self.color]}  # 연결 직후 LED 는 허브 번호 색 (허브 1 파랑)
 
     def call(self, coro, timeout=20):
         return asyncio.run_coroutine_threadsafe(coro, self.loop).result(timeout)
 
-    async def _connect(self, timeout):
-        print("WeDo 2.0 허브를 찾는 중… (허브의 초록 버튼을 눌러 주세요)")
-        dev = await BleakScanner.find_device_by_filter(
-            lambda d, adv: SVC_DEVICE.lower() in [s.lower() for s in (adv.service_uuids or [])],
-            timeout=timeout,
-        )
+    async def _connect(self, timeout, exclude=(), name=None, many=False):
+        if many:
+            print(f"허브 {self.index} 을(를) 찾는 중… ({_ORDINAL.get(self.index, str(self.index))} 허브의 초록 버튼을 눌러 주세요)")
+        else:
+            print("WeDo 2.0 허브를 찾는 중… (허브의 초록 버튼을 눌러 주세요)")
+
+        def match(d, adv):
+            if SVC_DEVICE.lower() not in [u.lower() for u in (adv.service_uuids or [])]:
+                return False
+            if d.address in exclude:
+                return False
+            return name is None or (d.name or adv.local_name or "") == name
+
+        dev = await BleakScanner.find_device_by_filter(match, timeout=timeout)
         if dev is None:
-            raise RuntimeError("허브를 찾지 못했습니다. 허브 버튼을 누르고 다시 실행하세요.")
+            raise RuntimeError(f"허브 {self.index} 을(를) 찾지 못했습니다. 허브 버튼을 누르고 다시 실행하세요."
+                               if many else "허브를 찾지 못했습니다. 허브 버튼을 누르고 다시 실행하세요.")
+        self.address = dev.address
         self.client = BleakClient(dev)
         await self.client.connect()
         await self.client.start_notify(CH_INPUT_VALUES, self._on_input)
@@ -118,9 +147,9 @@ class _Hub:
         except Exception:
             pass
         await self._write(CH_INPUT_COMMAND, [1, 2, 6, DEV_LED, 1, 1, 0, 0, 0, 0, 0])  # LED → RGB 모드
-        await self._write(CH_OUTPUT_COMMAND, [6, 4, 3, 0, 0, 255])  # 연결됨 표시: 파랑
+        await self._write(CH_OUTPUT_COMMAND, [6, 4, 3, *self.color])  # 연결됨 표시: 허브 번호 색
         await asyncio.sleep(0.5)  # 포트 정보 수신 대기
-        print(f"연결됨: {dev.name or dev.address}")
+        print(f"연결됨{f' (허브 {self.index})' if many else ''}: {dev.name or dev.address}")
 
     async def _write(self, char, data):
         await self.client.write_gatt_char(char, bytes(data))
@@ -148,7 +177,13 @@ class _Hub:
     def _on_button(self, _sender, data):
         self.button = data[0] == 1
 
+    @property
+    def connected(self):
+        return bool(self.client and self.client.is_connected)
+
     def output(self, data):
+        if not self.connected:
+            return
         # 모터·LED 는 같은 값이면 다시 보내지 않는다 (반복문 안에서 BLE 과부하 방지)
         key = data[0] if data[0] in (1, 2, 6) else None
         with self.lock:
@@ -159,19 +194,16 @@ class _Hub:
             self.call(self._write(CH_OUTPUT_COMMAND, data))
 
     def disconnect(self):
-        if self.client and self.client.is_connected:
+        if self.connected:
             try:
                 self.call(self.client.disconnect(), timeout=5)
             except Exception:
                 pass
 
 
-_hub = None
+_hubs = {}  # 번호 → Hub
 _running = threading.Event()
-_handlers = {"start": [], "button": [], "when": [], "key": []}
-_m_power = {1: 100, 2: 100}
-_m_dir = {1: 1, 2: 1}
-_m_on = {1: False, 2: False}
+_handlers = {"start": [], "button": [], "when": [], "key": [], "msg": []}
 _t0 = time.monotonic()
 _keys = set()
 _key_events = []  # 눌린 키 이름 대기열 (메인 루프에서 처리)
@@ -187,113 +219,204 @@ def _ports(p):
     return [1, 2] if int(p) == 0 else [max(1, min(2, int(p)))]
 
 
-def _send_motor(port):
-    if not _m_on[port]:
-        val = 0
-    else:
-        p = max(0, min(100, float(_m_power[port])))
-        val = 0 if p == 0 else round(10 + (p - 1) * 90 / 99)
-        val *= _m_dir[port]
-    _hub.output([port, 1, 1, int(val) & 0xFF])
+class Hub:
+    """WeDo 2.0 허브 한 대.  허브 1 은 motor_on(…) 처럼 함수 이름만으로,
+    허브 2 부터는  hub2 = Hub(2)  로 만든 뒤  hub2.motor_on(…)  처럼 씁니다.
+    run() 을 하면 번호 순서대로 허브를 하나씩 찾습니다 (그 허브의 버튼을 눌러 주세요).
+    name="허브 이름" 을 주면 그 이름의 허브만 연결합니다."""
+
+    def __init__(self, index=1, name=None):
+        index = int(index)
+        if index < 1 or index > len(_HUB_COLORS):
+            raise ValueError(f"허브 번호는 1~{len(_HUB_COLORS)} 입니다")
+        self.index = index
+        self.name = name
+        self._conn = _Conn(index)
+        self._m_power = {1: 100, 2: 100}
+        self._m_dir = {1: 1, 2: 1}
+        self._m_on = {1: False, 2: False}
+        _hubs[index] = self
+
+    def __repr__(self):
+        return f"Hub({self.index})"
+
+    # --- 모터
+    def _send_motor(self, port):
+        if not self._m_on[port]:
+            val = 0
+        else:
+            p = max(0, min(100, float(self._m_power[port])))
+            val = 0 if p == 0 else round(10 + (p - 1) * 90 / 99)
+            val *= self._m_dir[port]
+        self._conn.output([port, 1, 1, int(val) & 0xFF])
+
+    def motor_on(self, port=ALL):
+        _check()
+        for k in _ports(port):
+            self._m_on[k] = True
+            self._send_motor(k)
+
+    def motor_off(self, port=ALL):
+        _check()
+        for k in _ports(port):
+            self._m_on[k] = False
+            self._conn.output([k, 1, 1, 127])  # 브레이크
+
+    def motor_on_for(self, port, seconds):
+        self.motor_on(port)
+        wait(seconds)
+        self.motor_off(port)
+
+    def motor_power(self, port, power):
+        _check()
+        for k in _ports(port):
+            self._m_power[k] = max(0, min(100, float(power)))
+            if self._m_on[k]:
+                self._send_motor(k)
+
+    def motor_direction(self, port, direction):
+        _check()
+        for k in _ports(port):
+            self._m_dir[k] = -1 if float(direction) < 0 else 1
+            if self._m_on[k]:
+                self._send_motor(k)
+
+    def motor_reverse(self, port=ALL):
+        _check()
+        for k in _ports(port):
+            self._m_dir[k] *= -1
+            if self._m_on[k]:
+                self._send_motor(k)
+
+    # --- 불빛 · 소리
+    def light_rgb(self, r, g, b):
+        _check()
+        c = [max(0, min(255, int(round(float(x))))) for x in (r, g, b)]
+        self._conn.output([6, 4, 3] + c)
+
+    def light_color(self, color):
+        self.light_rgb(*color)
+
+    def light_off(self):
+        self.light_rgb(0, 0, 0)
+
+    def play_tone(self, frequency, seconds):
+        _check()
+        f = max(20, min(20000, int(round(float(frequency)))))
+        ms = max(0, min(65535, int(round(float(seconds) * 1000))))
+        self._conn.output([5, 2, 4, f & 0xFF, (f >> 8) & 0xFF, ms & 0xFF, (ms >> 8) & 0xFF])
+        wait(ms / 1000)
+
+    def stop_sound(self):
+        _check()
+        self._conn.output([5, 3, 0])
+
+    # --- 센서
+    def distance(self):
+        return round(self._conn.distance)
+
+    def tilt_angle(self, direction):
+        x, y = self._conn.tilt_x, self._conn.tilt_y
+        if direction == UP:
+            return 256 - y if y > 45 else -y
+        if direction == DOWN:
+            return y - 256 if y > 45 else y
+        if direction == LEFT:
+            return 256 - x if x > 45 else -x
+        if direction == RIGHT:
+            return x - 256 if x > 45 else x
+        return 0
+
+    def is_tilted(self, direction=ANY):
+        if direction == ANY:
+            return any(self.tilt_angle(d) >= TILT_THRESHOLD for d in (UP, DOWN, LEFT, RIGHT))
+        return self.tilt_angle(direction) >= TILT_THRESHOLD
+
+    def is_button_pressed(self):
+        return bool(self._conn.button)
+
+    # --- 이벤트
+    def on_button(self, fn):
+        """@hub2.on_button — 이 허브의 버튼을 누를 때마다 실행"""
+        _handlers["button"].append({"fn": fn, "busy": False, "hub": self, "prev": False})
+        return fn
+
+    def _all_stop(self):
+        for k in (1, 2):
+            self._m_on[k] = False
+            try:
+                self._conn.output([k, 1, 1, 0])
+            except Exception:  # noqa: BLE001
+                pass
+        try:
+            self._conn.output([5, 3, 0])
+        except Exception:  # noqa: BLE001
+            pass
 
 
-# ---------------------------------------------------------------- 블록과 1:1 로 대응하는 함수
+def _h1():
+    return _hubs.get(1) or Hub(1)
+
+
+# ---------------------------------------------------------------- 블록과 1:1 로 대응하는 함수 (허브 1)
 def motor_on(port=ALL):
-    _check()
-    for k in _ports(port):
-        _m_on[k] = True
-        _send_motor(k)
+    _h1().motor_on(port)
 
 
 def motor_off(port=ALL):
-    _check()
-    for k in _ports(port):
-        _m_on[k] = False
-        _hub.output([k, 1, 1, 127])  # 브레이크
+    _h1().motor_off(port)
 
 
 def motor_on_for(port, seconds):
-    motor_on(port)
-    wait(seconds)
-    motor_off(port)
+    _h1().motor_on_for(port, seconds)
 
 
 def motor_power(port, power):
-    _check()
-    for k in _ports(port):
-        _m_power[k] = max(0, min(100, float(power)))
-        if _m_on[k]:
-            _send_motor(k)
+    _h1().motor_power(port, power)
 
 
 def motor_direction(port, direction):
-    _check()
-    for k in _ports(port):
-        _m_dir[k] = -1 if float(direction) < 0 else 1
-        if _m_on[k]:
-            _send_motor(k)
+    _h1().motor_direction(port, direction)
 
 
 def motor_reverse(port=ALL):
-    _check()
-    for k in _ports(port):
-        _m_dir[k] *= -1
-        if _m_on[k]:
-            _send_motor(k)
+    _h1().motor_reverse(port)
 
 
 def light_rgb(r, g, b):
-    _check()
-    c = [max(0, min(255, int(round(float(x))))) for x in (r, g, b)]
-    _hub.output([6, 4, 3] + c)
+    _h1().light_rgb(r, g, b)
 
 
 def light_color(color):
-    light_rgb(*color)
+    _h1().light_color(color)
 
 
 def light_off():
-    light_rgb(0, 0, 0)
+    _h1().light_off()
 
 
 def play_tone(frequency, seconds):
-    _check()
-    f = max(20, min(20000, int(round(float(frequency)))))
-    ms = max(0, min(65535, int(round(float(seconds) * 1000))))
-    _hub.output([5, 2, 4, f & 0xFF, (f >> 8) & 0xFF, ms & 0xFF, (ms >> 8) & 0xFF])
-    wait(ms / 1000)
+    _h1().play_tone(frequency, seconds)
 
 
 def stop_sound():
-    _check()
-    _hub.output([5, 3, 0])
+    _h1().stop_sound()
 
 
 def distance():
-    return round(_hub.distance)
+    return _h1().distance()
 
 
 def tilt_angle(direction):
-    x, y = _hub.tilt_x, _hub.tilt_y
-    if direction == UP:
-        return 256 - y if y > 45 else -y
-    if direction == DOWN:
-        return y - 256 if y > 45 else y
-    if direction == LEFT:
-        return 256 - x if x > 45 else -x
-    if direction == RIGHT:
-        return x - 256 if x > 45 else x
-    return 0
+    return _h1().tilt_angle(direction)
 
 
 def is_tilted(direction=ANY):
-    if direction == ANY:
-        return any(tilt_angle(d) >= TILT_THRESHOLD for d in (UP, DOWN, LEFT, RIGHT))
-    return tilt_angle(direction) >= TILT_THRESHOLD
+    return _h1().is_tilted(direction)
 
 
 def is_button_pressed():
-    return bool(_hub.button)
+    return _h1().is_button_pressed()
 
 
 # ---------------------------------------------------------------- 리스트 (번호는 1부터 · 없는 번호는 0 / 무시)
@@ -1167,8 +1290,40 @@ def on_start(fn):
 
 
 def on_button(fn):
-    _handlers["button"].append({"fn": fn, "busy": False})
-    return fn
+    """@on_button — 허브 1 의 버튼을 누를 때마다 실행 (다른 허브는 @hub2.on_button)"""
+    return _h1().on_button(fn)
+
+
+def on_message(name):
+    """@on_message('출발') — send_message('출발') 을 받을 때마다 실행 (PC 가 허브끼리 메시지를 전달)"""
+    def deco(fn):
+        _handlers["msg"].append({"name": str(name), "fn": fn, "busy": False, "thread": None})
+        return fn
+    return deco
+
+
+def send_message(name):
+    """메시지를 보냅니다. 이 메시지를 기다리는 @on_message 함수들이 바로 실행됩니다."""
+    _check()
+    threads = []
+    for h in _handlers["msg"]:
+        if h["name"] == str(name):
+            if h["busy"] and h["thread"] is not None:
+                threads.append(h["thread"])
+                continue
+            h["busy"] = True
+            h["thread"] = _thread(h["fn"], h)
+            threads.append(h["thread"])
+    return threads
+
+
+def send_message_and_wait(name):
+    """메시지를 보내고, 받은 함수들이 모두 끝날 때까지 기다립니다."""
+    for t in send_message(name):
+        while t.is_alive():
+            _check()
+            t.join(0.05)
+    _check()
 
 
 def on_key(key):
@@ -1219,27 +1374,27 @@ def _safe(cond):
 
 
 def _all_stop():
-    for k in (1, 2):
-        _m_on[k] = False
-        try:
-            _hub.output([k, 1, 1, 0])
-        except Exception:  # noqa: BLE001
-            pass
-    try:
-        _hub.output([5, 3, 0])
-    except Exception:  # noqa: BLE001
-        pass
+    for h in list(_hubs.values()):
+        h._all_stop()
 
 
 def run(scan_timeout=15):
-    """허브에 연결하고 등록된 이벤트 함수들을 실행합니다. Ctrl+C 로 멈춥니다."""
-    global _hub
-    _hub = _Hub()
-    try:
-        _hub.call(_hub._connect(scan_timeout), timeout=scan_timeout + 20)
-    except Exception as e:  # noqa: BLE001
-        print(f"연결 실패: {e}")
-        return
+    """허브에 연결하고 등록된 이벤트 함수들을 실행합니다. Ctrl+C 로 멈춥니다.
+    허브를 여러 대 쓰면 (hub2 = Hub(2) …) 번호 순서대로 하나씩 찾습니다."""
+    _h1()
+    order = [_hubs[k] for k in sorted(_hubs)]
+    many = len(order) > 1
+    used = []
+    for h in order:
+        try:
+            h._conn.call(h._conn._connect(scan_timeout, exclude=tuple(used), name=h.name, many=many),
+                         timeout=scan_timeout + 20)
+            used.append(h._conn.address)
+        except Exception as e:  # noqa: BLE001
+            print(f"연결 실패: {e}")
+            for x in order:
+                x._conn.disconnect()
+            return
     reset_timer()
     if _handlers["key"]:
         _start_keyboard()
@@ -1247,15 +1402,16 @@ def run(scan_timeout=15):
     starts = [_thread(fn) for fn in _handlers["start"]]
     for h in _handlers["when"]:
         h["prev"] = _safe(h["cond"])
-    has_events = bool(_handlers["button"] or _handlers["when"] or _handlers["key"])
-    prev_btn = is_button_pressed()
+    for h in _handlers["button"]:
+        h["prev"] = h["hub"].is_button_pressed()
+    has_events = bool(_handlers["button"] or _handlers["when"] or _handlers["key"] or _handlers["msg"])
     try:
         while _running.is_set():
-            btn = is_button_pressed()
-            if btn and not prev_btn:
-                for h in _handlers["button"]:
+            for h in _handlers["button"]:  # 허브마다 따로
+                btn = h["hub"].is_button_pressed()
+                if btn and not h["prev"]:
                     _fire(h)
-            prev_btn = btn
+                h["prev"] = btn
             while _key_events:
                 k = _key_events.pop(0)
                 for h in _handlers["key"]:
@@ -1270,8 +1426,9 @@ def run(scan_timeout=15):
                 break
             if _cam.thread is not None:
                 _cam.show()
-            if not _hub.client.is_connected:
-                print("허브 연결이 끊어졌습니다.")
+            lost = [h for h in order if not h._conn.connected]
+            if lost:
+                print(f"허브 {lost[0].index} 연결이 끊어졌습니다." if many else "허브 연결이 끊어졌습니다.")
                 break
             time.sleep(0.025)
     except KeyboardInterrupt:
@@ -1282,5 +1439,6 @@ def run(scan_timeout=15):
         _all_stop()
         if _cam.thread is not None:
             _cam.close()
-        _hub.disconnect()
+        for h in order:
+            h._conn.disconnect()
         print("프로그램 종료")

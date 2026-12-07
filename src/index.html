@@ -48,6 +48,7 @@ a.btn{text-decoration:none}
 .sep{width:1px;height:26px;background:var(--line);margin:0 4px}
 #btnConnect{border-color:#cfd8e6}
 #btnConnect .dot{width:9px;height:9px;border-radius:50%;background:#b8c0cc}
+#btnConnect[style*="--hc"] .dot{outline:2px solid var(--hc);outline-offset:1px}
 #btnConnect.on{background:#e8f7ef;border-color:#a8dcc0;color:#0b6b3d}
 #btnConnect.on .dot{background:var(--ok);box-shadow:0 0 0 3px rgba(25,164,99,.2)}
 #btnRun{background:var(--ok);border-color:var(--ok);color:#fff;padding:7px 16px}
@@ -294,6 +295,14 @@ aside{width:var(--side-w);flex:none;display:flex;flex-direction:column;backgroun
 
 /* 허브 패널 */
 #hubPane{padding:12px 14px}
+.hubtabs{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:9px}
+.hubtab{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 11px;font:inherit;font-size:13px;font-weight:700;color:var(--ink2);cursor:pointer}
+.hubtab i{width:10px;height:10px;border-radius:50%;background:#c7ced9;box-shadow:inset 0 0 0 2px var(--hc)}
+.hubtab.conn i{background:var(--hc)}
+.hubtab.on{border-color:var(--hc,#2f6fd0);background:#eef4ff;color:var(--ink);box-shadow:0 0 0 2px rgba(47,111,208,.15)}
+.hubtab .muted{font-weight:500;font-size:11px}
+.hubtab.add{border-style:dashed;color:#2f6fd0}
+.hubtab.del{padding:4px 10px;color:#b42318}
 .hub-status{display:flex;align-items:center;gap:8px;margin-bottom:10px;font-size:13px;color:var(--ink2)}
 .hub-status b{color:var(--ink)}
 .chip{font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px}
@@ -446,6 +455,7 @@ html.lite .tt-dots{animation:none}
           <button class="tab" data-tab="tutorPane">🤖 <span data-i18n="tutor_tab">AI 튜터</span></button>
         </div>
         <div class="pane on" id="hubPane">
+          <div class="hubtabs" id="hubTabs"></div>
           <div class="hub-status"><span id="modeChip" class="chip sim"></span><span id="hubName"></span><span class="spacer"></span><span id="battery"></span></div>
           <div class="grid2">
             <div class="card" id="port1"></div>

@@ -15,7 +15,7 @@
   const KEY_IDS = ['space', 'up', 'down', 'left', 'right', 'enter', 'any']
     .concat('abcdefghijklmnopqrstuvwxyz'.split('')).concat('0123456789'.split(''));
   const keyLabel = (k) => (k.length === 1 ? k.toUpperCase() : t('k_' + k));
-  const HATS = ['wedo_when_start', 'wedo_when_button', 'wedo_when_distance', 'wedo_when_tilt', 'wedo_when_key', 'wedo_when_cond'];
+  const HATS = ['wedo_when_start', 'wedo_when_button', 'wedo_when_distance', 'wedo_when_tilt', 'wedo_when_key', 'wedo_when_cond', 'wedo_when_msg'];
   // AI 카메라
   const BODY_PARTS = ['NOSE', 'LEFT_WRIST', 'RIGHT_WRIST', 'LEFT_ELBOW', 'RIGHT_ELBOW', 'LEFT_SHOULDER', 'RIGHT_SHOULDER', 'LEFT_HIP', 'RIGHT_HIP', 'LEFT_KNEE', 'RIGHT_KNEE', 'LEFT_ANKLE', 'RIGHT_ANKLE'];
   const GESTURES = ['Closed_Fist', 'Open_Palm', 'Pointing_Up', 'Thumb_Up', 'Thumb_Down', 'Victory', 'ILoveYou'];
@@ -75,6 +75,44 @@
   };
   if (!Blockly.registry.hasItem(Blockly.registry.Type.FIELD, 'field_dyn')) Blockly.fieldRegistry.register('field_dyn', FieldDyn);
 
+  /* ---- 여러 허브: 허브를 쓰는 블록 앞에 [허브 n ▼] 칸 (허브가 1대뿐이면 숨김) ---- */
+  const HUB_BLOCKS = ['wedo_motor_on_for', 'wedo_motor_on', 'wedo_motor_off', 'wedo_motor_power', 'wedo_motor_dir', 'wedo_motor_reverse',
+    'wedo_light_color', 'wedo_light_rgb', 'wedo_light_off', 'wedo_sound_note', 'wedo_sound_tone', 'wedo_sound_stop',
+    'wedo_distance', 'wedo_distance_cmp', 'wedo_tilt_is', 'wedo_tilt_angle', 'wedo_button',
+    'wedo_when_button', 'wedo_when_distance', 'wedo_when_tilt'];
+  window.WEDO_HUB_BLOCKS = HUB_BLOCKS;
+  window.WEDO_HUBS = window.WEDO_HUBS || { count: () => 1 };
+  const hubLabel = (n) => `${t('hub_word')} ${n}`;
+  function hubOptions() {
+    const cur = this && this.getValue && Number(this.getValue());
+    const n = Math.max(window.WEDO_HUBS.count(), cur || 1);
+    return Array.from({ length: n }, (_, i) => [hubLabel(i + 1), String(i + 1)]);
+  }
+  window.WEDO_HUB_FIELD_SYNC = function (block) {
+    const f = block.getField && block.getField('HUB');
+    if (!f) return;
+    const show = window.WEDO_HUBS.count() > 1 || f.getValue() !== '1';
+    if (f.isVisible() !== show) { f.setVisible(show); if (block.rendered) block.queueRender ? block.queueRender() : block.render(); }
+  };
+  function addHubField(type) {
+    const def = Blockly.Blocks[type];
+    if (!def || def.__hub) return;
+    const init = def.init;
+    def.init = function () {
+      init.call(this);
+      const f = new Blockly.FieldDropdown(hubOptions);
+      this.inputList[0].insertFieldAt(0, f, 'HUB');
+      f.setValue('1');
+      f.setVisible(window.WEDO_HUBS.count() > 1);
+    };
+    def.__hub = true;
+  }
+  // 허브 번호 → 코드 앞부분 (허브 1은 지금과 똑같은 코드)
+  const hubOf = (b) => { const f = b.getField && b.getField('HUB'); return f ? Math.max(1, Number(f.getValue()) || 1) : 1; };
+  const JH = (b) => (hubOf(b) === 1 ? 'W.' : `W.h(${hubOf(b)}).`);
+  const PH = (b) => (hubOf(b) === 1 ? '' : `hub${hubOf(b)}.`);
+  window.WEDO_HUB_OF = hubOf;
+
   // 언어가 바뀔 때마다 다시 정의 (블록 문장·선택지만 바뀌고, 저장 값은 그대로)
   function defineBlocks() {
     const PORTS = [[t('o_port1'), '1'], [t('o_port2'), '2']];
@@ -103,6 +141,9 @@
       { type: 'wedo_when_key', message0: t('b_when_key'), args0: [DD('KEY', KEYS)], nextStatement: null, colour: C.event },
       { type: 'wedo_when_distance', message0: t('b_when_distance'), args0: [DD('OP', OPS), { type: 'field_number', name: 'VAL', value: 30, min: 0, max: 100 }], nextStatement: null, colour: C.event },
       { type: 'wedo_when_tilt', message0: t('b_when_tilt'), args0: [DD('DIR', TILTS_ANY)], nextStatement: null, colour: C.event },
+      { type: 'wedo_when_msg', message0: t('b_when_msg'), args0: [{ type: 'field_input', name: 'MSG', text: t('msg_default') }], nextStatement: null, colour: C.event, tooltip: t('tt_msg') },
+      st({ type: 'wedo_send_msg', message0: t('b_send_msg'), args0: [{ type: 'field_input', name: 'MSG', text: t('msg_default') }], colour: C.event, tooltip: t('tt_msg') }),
+      st({ type: 'wedo_send_msg_wait', message0: t('b_send_msg_wait'), args0: [{ type: 'field_input', name: 'MSG', text: t('msg_default') }], colour: C.event, tooltip: t('tt_msg_wait') }),
       st({ type: 'wedo_motor_on_for', message0: t('b_motor_on_for'), args0: [DD('PORT', MPORTS), NUM('SECS')], colour: C.motor }),
       st({ type: 'wedo_motor_on', message0: t('b_motor_on'), args0: [DD('PORT', MPORTS)], colour: C.motor }),
       st({ type: 'wedo_motor_off', message0: t('b_motor_off'), args0: [DD('PORT', MPORTS)], colour: C.motor }),
@@ -190,6 +231,7 @@
       const init = def.init;
       def.init = function () { init.call(this); this.suppressPrefixSuffix = true; this.hat = 'cap'; };
     });
+    HUB_BLOCKS.forEach(addHubField);
   }
   defineBlocks();
 
@@ -225,16 +267,23 @@
     return `${reg}(async (__t) => {\n${body}});\n`;
   };
   J.wedo_when_start = jsHat('W.onStart');
-  J.wedo_when_button = jsHat('W.onButton');
+  J.wedo_when_button = function (b, G) { return jsHat(JH(b) + 'onButton')(b, G); };
   J.wedo_when_distance = function (b, G) {
     const op = b.getFieldValue('OP') === 'LT' ? '<' : '>';
     const body = G.prefixLines(bodyOf(b, G), G.INDENT);
-    return `W.when(() => W.distance() ${op} ${Number(b.getFieldValue('VAL'))}, async (__t) => {\n${body}});\n`;
+    return `W.when(() => ${JH(b)}distance() ${op} ${Number(b.getFieldValue('VAL'))}, async (__t) => {\n${body}});\n`;
   };
   J.wedo_when_tilt = function (b, G) {
     const body = G.prefixLines(bodyOf(b, G), G.INDENT);
-    return `W.when(() => W.isTilted('${b.getFieldValue('DIR')}'), async (__t) => {\n${body}});\n`;
+    return `W.when(() => ${JH(b)}isTilted('${b.getFieldValue('DIR')}'), async (__t) => {\n${body}});\n`;
   };
+  // 메시지: PC 가 모든 허브의 프로그램에 전달
+  J.wedo_when_msg = function (b, G) {
+    const body = G.prefixLines(bodyOf(b, G), G.INDENT);
+    return `W.onMessage(${JSON.stringify(String(b.getFieldValue('MSG')).trim())}, async (__t) => {\n${body}});\n`;
+  };
+  J.wedo_send_msg = (b) => `W.sendMessage(${JSON.stringify(String(b.getFieldValue('MSG')).trim())});\n`;
+  J.wedo_send_msg_wait = (b) => `await W.sendMessageAndWait(${JSON.stringify(String(b.getFieldValue('MSG')).trim())});\n`;
   J.wedo_when_key = function (b, G) {
     const body = G.prefixLines(bodyOf(b, G), G.INDENT);
     return `W.onKey('${b.getFieldValue('KEY')}', async (__t) => {\n${body}});\n`;
@@ -273,23 +322,23 @@
   J.wedo_cam_face_is = (b) => [`W.cam.faceIs(${q(b.getFieldValue('FACE'))})`, F];
   J.wedo_cam_face_name = () => ['W.cam.faceName()', F];
   J.wedo_cam_face_conf = (b) => [`W.cam.faceConf(${q(b.getFieldValue('FACE'))})`, F];
-  J.wedo_motor_on_for = (b, G) => `await W.motorOnFor(${b.getFieldValue('PORT')}, ${v(G, JO.NONE, b, 'SECS', '1')});\n`;
-  J.wedo_motor_on = (b) => `await W.motorOn(${b.getFieldValue('PORT')});\n`;
-  J.wedo_motor_off = (b) => `await W.motorOff(${b.getFieldValue('PORT')});\n`;
-  J.wedo_motor_power = (b, G) => `await W.motorPower(${b.getFieldValue('PORT')}, ${v(G, JO.NONE, b, 'POWER', '100')});\n`;
-  J.wedo_motor_dir = (b) => `await W.motorDirection(${b.getFieldValue('PORT')}, ${b.getFieldValue('DIR')});\n`;
-  J.wedo_motor_reverse = (b) => `await W.motorReverse(${b.getFieldValue('PORT')});\n`;
-  J.wedo_light_color = (b) => `await W.lightColor('${b.getFieldValue('COLOR')}');\n`;
-  J.wedo_light_rgb = (b, G) => `await W.lightRGB(${v(G, JO.NONE, b, 'R', '0')}, ${v(G, JO.NONE, b, 'G', '0')}, ${v(G, JO.NONE, b, 'B', '0')});\n`;
-  J.wedo_light_off = () => `await W.lightOff();\n`;
-  J.wedo_sound_note = (b, G) => `await W.playTone(${b.getFieldValue('NOTE')}, ${v(G, JO.NONE, b, 'SECS', '0.5')});\n`;
-  J.wedo_sound_tone = (b, G) => `await W.playTone(${v(G, JO.NONE, b, 'FREQ', '440')}, ${v(G, JO.NONE, b, 'SECS', '0.5')});\n`;
-  J.wedo_sound_stop = () => `await W.stopSound();\n`;
-  J.wedo_distance = () => ['W.distance()', JO.FUNCTION_CALL];
-  J.wedo_distance_cmp = (b, G) => [`(W.distance() ${b.getFieldValue('OP') === 'LT' ? '<' : '>'} ${v(G, JO.RELATIONAL, b, 'VAL', '0')})`, JO.ATOMIC];
-  J.wedo_tilt_is = (b) => [`W.isTilted('${b.getFieldValue('DIR')}')`, JO.FUNCTION_CALL];
-  J.wedo_tilt_angle = (b) => [`W.tiltAngle('${b.getFieldValue('DIR')}')`, JO.FUNCTION_CALL];
-  J.wedo_button = () => ['W.isButtonPressed()', JO.FUNCTION_CALL];
+  J.wedo_motor_on_for = (b, G) => `await ${JH(b)}motorOnFor(${b.getFieldValue('PORT')}, ${v(G, JO.NONE, b, 'SECS', '1')});\n`;
+  J.wedo_motor_on = (b) => `await ${JH(b)}motorOn(${b.getFieldValue('PORT')});\n`;
+  J.wedo_motor_off = (b) => `await ${JH(b)}motorOff(${b.getFieldValue('PORT')});\n`;
+  J.wedo_motor_power = (b, G) => `await ${JH(b)}motorPower(${b.getFieldValue('PORT')}, ${v(G, JO.NONE, b, 'POWER', '100')});\n`;
+  J.wedo_motor_dir = (b) => `await ${JH(b)}motorDirection(${b.getFieldValue('PORT')}, ${b.getFieldValue('DIR')});\n`;
+  J.wedo_motor_reverse = (b) => `await ${JH(b)}motorReverse(${b.getFieldValue('PORT')});\n`;
+  J.wedo_light_color = (b) => `await ${JH(b)}lightColor('${b.getFieldValue('COLOR')}');\n`;
+  J.wedo_light_rgb = (b, G) => `await ${JH(b)}lightRGB(${v(G, JO.NONE, b, 'R', '0')}, ${v(G, JO.NONE, b, 'G', '0')}, ${v(G, JO.NONE, b, 'B', '0')});\n`;
+  J.wedo_light_off = (b) => `await ${JH(b)}lightOff();\n`;
+  J.wedo_sound_note = (b, G) => `await ${JH(b)}playTone(${b.getFieldValue('NOTE')}, ${v(G, JO.NONE, b, 'SECS', '0.5')});\n`;
+  J.wedo_sound_tone = (b, G) => `await ${JH(b)}playTone(${v(G, JO.NONE, b, 'FREQ', '440')}, ${v(G, JO.NONE, b, 'SECS', '0.5')});\n`;
+  J.wedo_sound_stop = (b) => `await ${JH(b)}stopSound();\n`;
+  J.wedo_distance = (b) => [`${JH(b)}distance()`, JO.FUNCTION_CALL];
+  J.wedo_distance_cmp = (b, G) => [`(${JH(b)}distance() ${b.getFieldValue('OP') === 'LT' ? '<' : '>'} ${v(G, JO.RELATIONAL, b, 'VAL', '0')})`, JO.ATOMIC];
+  J.wedo_tilt_is = (b) => [`${JH(b)}isTilted('${b.getFieldValue('DIR')}')`, JO.FUNCTION_CALL];
+  J.wedo_tilt_angle = (b) => [`${JH(b)}tiltAngle('${b.getFieldValue('DIR')}')`, JO.FUNCTION_CALL];
+  J.wedo_button = (b) => [`${JH(b)}isButtonPressed()`, JO.FUNCTION_CALL];
   J.wedo_timer = () => ['W.timer()', JO.FUNCTION_CALL];
   J.wedo_reset_timer = () => 'W.resetTimer();\n';
   J.wedo_wait = (b, G) => `await W.wait(${v(G, JO.NONE, b, 'SECS', '1')});\n`;
@@ -337,7 +386,7 @@
   /* ======================= Python (보기/내보내기용) ======================= */
   PY.INDENT = '    ';
   const P = PY.forBlock;
-  PY.addReservedWords('wedo2,on_start,on_button,on_key,is_key_pressed,when,run,motor_on,motor_off,motor_on_for,motor_power,' +
+  PY.addReservedWords('wedo2,Hub,hub1,hub2,hub3,hub4,hub5,hub6,on_message,send_message,send_message_and_wait,on_start,on_button,on_key,is_key_pressed,when,run,motor_on,motor_off,motor_on_for,motor_power,' +
     'motor_direction,motor_reverse,light_color,light_rgb,light_off,play_tone,stop_sound,distance,is_tilted,' +
     'tilt_angle,is_button_pressed,timer,reset_timer,wait,wait_until,stop_all,ALL,UP,DOWN,LEFT,RIGHT,ANY,' +
     'CLOCKWISE,COUNTERCLOCKWISE,BOTH,is_person_seen,is_arm_up,body_x,body_y,elbow_angle,shoulder_tilt,is_hand_seen,is_gesture,finger_count,hand_x,hand_y,' +
@@ -354,14 +403,17 @@
     return `@${deco}\ndef ${fname}_${hatSeq}():\n${pyGlobals(b, G)}${body}\n`;
   };
   P.wedo_when_start = pyHat('on_start', 'when_started');
-  P.wedo_when_button = pyHat('on_button', 'when_button');
+  P.wedo_when_button = function (b, G) { return pyHat(PH(b) + 'on_button', 'when_button')(b, G); };
   P.wedo_when_distance = function (b, G) {
     const op = b.getFieldValue('OP') === 'LT' ? '<' : '>';
-    return pyHat(`when(lambda: distance() ${op} ${Number(b.getFieldValue('VAL'))})`, 'when_distance')(b, G);
+    return pyHat(`when(lambda: ${PH(b)}distance() ${op} ${Number(b.getFieldValue('VAL'))})`, 'when_distance')(b, G);
   };
   P.wedo_when_tilt = function (b, G) {
-    return pyHat(`when(lambda: is_tilted(${b.getFieldValue('DIR')}))`, 'when_tilted')(b, G);
+    return pyHat(`when(lambda: ${PH(b)}is_tilted(${b.getFieldValue('DIR')}))`, 'when_tilted')(b, G);
   };
+  P.wedo_when_msg = function (b, G) { return pyHat(`on_message(${pyStr(String(b.getFieldValue('MSG')).trim())})`, 'when_message')(b, G); };
+  P.wedo_send_msg = (b) => `send_message(${pyStr(String(b.getFieldValue('MSG')).trim())})\n`;
+  P.wedo_send_msg_wait = (b) => `send_message_and_wait(${pyStr(String(b.getFieldValue('MSG')).trim())})\n`;
   P.wedo_when_key = function (b, G) {
     return pyHat(`on_key('${b.getFieldValue('KEY')}')`, 'when_key')(b, G);
   };
@@ -402,23 +454,23 @@
   P.wedo_cam_face_name = () => ['face_name()', PF];
   P.wedo_cam_face_conf = (b) => [`face_confidence(${pyStr(window.WEDO_LEARN.faceName(b.getFieldValue('FACE')))})`, PF];
   const pp = (p) => (p === '0' ? 'ALL' : p);
-  P.wedo_motor_on_for = (b, G) => `motor_on_for(${pp(b.getFieldValue('PORT'))}, ${v(G, PO.NONE, b, 'SECS', '1')})\n`;
-  P.wedo_motor_on = (b) => `motor_on(${pp(b.getFieldValue('PORT'))})\n`;
-  P.wedo_motor_off = (b) => `motor_off(${pp(b.getFieldValue('PORT'))})\n`;
-  P.wedo_motor_power = (b, G) => `motor_power(${pp(b.getFieldValue('PORT'))}, ${v(G, PO.NONE, b, 'POWER', '100')})\n`;
-  P.wedo_motor_dir = (b) => `motor_direction(${pp(b.getFieldValue('PORT'))}, ${b.getFieldValue('DIR') === '1' ? 'CLOCKWISE' : 'COUNTERCLOCKWISE'})\n`;
-  P.wedo_motor_reverse = (b) => `motor_reverse(${pp(b.getFieldValue('PORT'))})\n`;
-  P.wedo_light_color = (b) => `light_color(${b.getFieldValue('COLOR')})\n`;
-  P.wedo_light_rgb = (b, G) => `light_rgb(${v(G, PO.NONE, b, 'R', '0')}, ${v(G, PO.NONE, b, 'G', '0')}, ${v(G, PO.NONE, b, 'B', '0')})\n`;
-  P.wedo_light_off = () => 'light_off()\n';
-  P.wedo_sound_note = (b, G) => `play_tone(${b.getFieldValue('NOTE')}, ${v(G, PO.NONE, b, 'SECS', '0.5')})\n`;
-  P.wedo_sound_tone = (b, G) => `play_tone(${v(G, PO.NONE, b, 'FREQ', '440')}, ${v(G, PO.NONE, b, 'SECS', '0.5')})\n`;
-  P.wedo_sound_stop = () => 'stop_sound()\n';
-  P.wedo_distance = () => ['distance()', PO.FUNCTION_CALL];
-  P.wedo_distance_cmp = (b, G) => [`distance() ${b.getFieldValue('OP') === 'LT' ? '<' : '>'} ${v(G, PO.RELATIONAL, b, 'VAL', '0')}`, PO.RELATIONAL];
-  P.wedo_tilt_is = (b) => [`is_tilted(${b.getFieldValue('DIR')})`, PO.FUNCTION_CALL];
-  P.wedo_tilt_angle = (b) => [`tilt_angle(${b.getFieldValue('DIR')})`, PO.FUNCTION_CALL];
-  P.wedo_button = () => ['is_button_pressed()', PO.FUNCTION_CALL];
+  P.wedo_motor_on_for = (b, G) => `${PH(b)}motor_on_for(${pp(b.getFieldValue('PORT'))}, ${v(G, PO.NONE, b, 'SECS', '1')})\n`;
+  P.wedo_motor_on = (b) => `${PH(b)}motor_on(${pp(b.getFieldValue('PORT'))})\n`;
+  P.wedo_motor_off = (b) => `${PH(b)}motor_off(${pp(b.getFieldValue('PORT'))})\n`;
+  P.wedo_motor_power = (b, G) => `${PH(b)}motor_power(${pp(b.getFieldValue('PORT'))}, ${v(G, PO.NONE, b, 'POWER', '100')})\n`;
+  P.wedo_motor_dir = (b) => `${PH(b)}motor_direction(${pp(b.getFieldValue('PORT'))}, ${b.getFieldValue('DIR') === '1' ? 'CLOCKWISE' : 'COUNTERCLOCKWISE'})\n`;
+  P.wedo_motor_reverse = (b) => `${PH(b)}motor_reverse(${pp(b.getFieldValue('PORT'))})\n`;
+  P.wedo_light_color = (b) => `${PH(b)}light_color(${b.getFieldValue('COLOR')})\n`;
+  P.wedo_light_rgb = (b, G) => `${PH(b)}light_rgb(${v(G, PO.NONE, b, 'R', '0')}, ${v(G, PO.NONE, b, 'G', '0')}, ${v(G, PO.NONE, b, 'B', '0')})\n`;
+  P.wedo_light_off = (b) => `${PH(b)}light_off()\n`;
+  P.wedo_sound_note = (b, G) => `${PH(b)}play_tone(${b.getFieldValue('NOTE')}, ${v(G, PO.NONE, b, 'SECS', '0.5')})\n`;
+  P.wedo_sound_tone = (b, G) => `${PH(b)}play_tone(${v(G, PO.NONE, b, 'FREQ', '440')}, ${v(G, PO.NONE, b, 'SECS', '0.5')})\n`;
+  P.wedo_sound_stop = (b) => `${PH(b)}stop_sound()\n`;
+  P.wedo_distance = (b) => [`${PH(b)}distance()`, PO.FUNCTION_CALL];
+  P.wedo_distance_cmp = (b, G) => [`${PH(b)}distance() ${b.getFieldValue('OP') === 'LT' ? '<' : '>'} ${v(G, PO.RELATIONAL, b, 'VAL', '0')}`, PO.RELATIONAL];
+  P.wedo_tilt_is = (b) => [`${PH(b)}is_tilted(${b.getFieldValue('DIR')})`, PO.FUNCTION_CALL];
+  P.wedo_tilt_angle = (b) => [`${PH(b)}tilt_angle(${b.getFieldValue('DIR')})`, PO.FUNCTION_CALL];
+  P.wedo_button = (b) => [`${PH(b)}is_button_pressed()`, PO.FUNCTION_CALL];
   P.wedo_timer = () => ['timer()', PO.FUNCTION_CALL];
   P.wedo_reset_timer = () => 'reset_timer()\n';
   P.wedo_wait = (b, G) => `wait(${v(G, PO.NONE, b, 'SECS', '1')})\n`;
