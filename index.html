@@ -88,6 +88,7 @@ body.resizing{user-select:none}body.resizing iframe,body.resizing #blockArea{poi
 /* AI 카메라 창 */
 .camwin{position:absolute;right:66px;bottom:14px;z-index:40;max-width:calc(100% - 180px);background:#0f1624;color:#e6edf7;border-radius:14px;box-shadow:0 10px 28px rgba(10,20,40,.35);overflow:hidden;display:flex;flex-direction:column}
 .camwin[hidden]{display:none}
+#camMirror[aria-pressed="false"]{opacity:.45}
 .camwin.sz-s{width:240px}.camwin.sz-m{width:340px}.camwin.sz-l{width:480px}
 .cam-head{display:flex;align-items:center;gap:8px;padding:7px 8px 7px 12px;white-space:nowrap;min-width:0;background:#0f766e;cursor:move;user-select:none;touch-action:none;font-size:13px}
 .cam-head .learnbtn{width:auto;padding:0 8px;font-size:12px;font-weight:700;background:#6d28d9;white-space:nowrap;flex:none}
@@ -413,7 +414,7 @@ html.lite .tt-dots{animation:none}
           <b data-i18n="cam_title">AI 카메라</b><span class="cam-status" id="camStatus"></span>
           <span class="spacer"></span>
           <button id="btnLearn" class="learnbtn" data-i18n="learn_btn">🧠 AI 학습하기</button>
-          <button id="camSize" title="S / M / L">⤡</button><button id="camClose" aria-label="close">×</button>
+          <button id="camMirror" aria-pressed="true" data-i18n-title="cam_mirror_title">🪞</button><button id="camSize" title="S / M / L">⤡</button><button id="camClose" aria-label="close">×</button>
         </div>
         <div class="cam-view"><canvas id="camCanvas" width="640" height="480"></canvas><button class="btn primary" id="camPower">카메라 켜기</button></div>
         <div class="cam-modes">
@@ -5480,6 +5481,11 @@ return Blockly.Msg;
     cat_cam: ['AI 카메라', 'AI Camera', 'AI カメラ', 'AI 摄像头', 'Cámara IA'],
     cam_btn: ['AI 카메라', 'AI camera', 'AI カメラ', 'AI 摄像头', 'Cámara IA'],
     cam_title: ['AI 카메라', 'AI camera', 'AI カメラ', 'AI 摄像头', 'Cámara IA'],
+    cam_mirror_title: ['거울 모드: 켜면 화면이 거울처럼 좌우 뒤집힙니다 (기본). 끄면 카메라가 본 그대로 — 카메라를 바깥쪽으로 둘 때. 손·몸·사물·색 블록의 X 값도 화면에 보이는 대로 바뀝니다.',
+      'Mirror mode: on flips the view like a mirror (default). Off shows what the camera sees — for a camera facing outward. X values of hand, body, object and color blocks follow what you see.',
+      '鏡モード: オンで画面が鏡のように左右反転します (既定)。オフはカメラが見たまま — カメラを外側に向けるとき。手・体・物・色ブロックの X 値も画面のとおりになります。',
+      '镜像模式：开启时画面像镜子一样左右翻转（默认）。关闭时显示摄像头看到的原样——摄像头朝向外侧时使用。手·身体·物体·颜色积木的 X 值也随画面而变。',
+      'Modo espejo: activado, la imagen se invierte como un espejo (por defecto). Desactivado muestra lo que ve la cámara — para una cámara hacia fuera. Los valores X de mano, cuerpo, objeto y color siguen lo que se ve.'],
     cam_start: ['카메라 켜기', 'Start camera', 'カメラをオン', '打开摄像头', 'Encender cámara'],
     cam_stop: ['카메라 끄기', 'Stop camera', 'カメラをオフ', '关闭摄像头', 'Apagar cámara'],
     cam_m_pose: ['스켈레톤', 'Skeleton', '骨格', '骨架', 'Esqueleto'],
@@ -6991,6 +6997,8 @@ if (window.__wedoLite) document.documentElement.classList.add('lite');
       this.poseRecId = null; // 모으는 중인 자세 클래스
       // 손 모양 학습 (자세 학습과 같은 방식)
       this.handClasses = []; this.handPred = null; this.handRecId = null;
+      // 거울 모드 (기본 켜짐): 화면을 거울처럼 좌우 뒤집고 X 값도 화면에 보이는 대로. 끄면 카메라가 본 그대로 (카메라를 바깥쪽으로 둘 때)
+      this.mirror = true;
       // 얼굴 학습 (얼굴 사진은 저장하지 않고 특징 숫자만 저장)
       this.faceClasses = []; this.facePred = null; this.faceRecId = null; this.face = null;
       this._faceCv = document.createElement('canvas'); this._faceCv.width = FACE_SIZE; this._faceCv.height = FACE_SIZE;
@@ -7137,7 +7145,7 @@ if (window.__wedoLite) document.documentElement.classList.add('lite');
             this.objects = (r.detections || []).map((d) => {
               const b = d.boundingBox, c = d.categories[0];
               const cx = (b.originX + b.width / 2) / W, cy = (b.originY + b.height / 2) / H;
-              return { name: c.categoryName, score: c.score, x: r1((1 - cx) * 100), y: r1((1 - cy) * 100), w: b.width / W, h: b.height / H, bx: 1 - (b.originX + b.width) / W, by: b.originY / H };
+              return { name: c.categoryName, score: c.score, x: r1(this._mx(cx) * 100), y: r1((1 - cy) * 100), w: b.width / W, h: b.height / H, bx: this.mirror ? 1 - (b.originX + b.width) / W : b.originX / W, by: b.originY / H };
             });
           }
         } catch (e) { /* 프레임 하나 실패는 무시 */ }
@@ -7162,7 +7170,7 @@ if (window.__wedoLite) document.documentElement.classList.add('lite');
 
     _colors() {
       const c = this._wctx, W = 80, H = 60;
-      c.save(); c.scale(-1, 1); c.drawImage(this.video, -W, 0, W, H); c.restore(); // 거울
+      this._drawVideo(c, W, H);
       const px = c.getImageData(0, 0, W, H).data;
       const rules = Object.assign({}, COLOR_RULES);
       this.learnedColors.forEach((c) => { rules['u:' + c.id] = (h, s, v) => hueDist(h, c.h) <= c.hr && s >= c.smin && v >= c.vmin; });
@@ -7187,8 +7195,8 @@ if (window.__wedoLite) document.documentElement.classList.add('lite');
     _draw() {
       const cv = this.canvas; if (!cv) return;
       const ctx = this.ctx, W = cv.width, H = cv.height;
-      ctx.save(); ctx.scale(-1, 1); ctx.drawImage(this.video, -W, 0, W, H); ctx.restore();
-      const P = (lm) => [(1 - lm.x) * W, lm.y * H];
+      this._drawVideo(ctx, W, H);
+      const P = (lm) => [this._mx(lm.x) * W, lm.y * H];
       if (this.pose) {
         ctx.lineWidth = Math.max(2, W / 120); ctx.strokeStyle = '#00e5ff'; ctx.lineCap = 'round';
         POSE_LINES.forEach(([a, b]) => {
@@ -7265,12 +7273,19 @@ if (window.__wedoLite) document.documentElement.classList.add('lite');
       });
     }
 
+    /** 0~1 의 X 를 화면 기준으로 (거울 모드면 뒤집음) */
+    _mx(x) { return this.mirror ? 1 - x : x; }
+    _drawVideo(ctx, W, H) {
+      if (this.mirror) { ctx.save(); ctx.scale(-1, 1); ctx.drawImage(this.video, -W, 0, W, H); ctx.restore(); }
+      else ctx.drawImage(this.video, 0, 0, W, H);
+    }
+
     /* --- 블록이 읽는 값 --- */
     _lm(i) { const L = this.pose && this.pose[i]; return L && (L.visibility ?? 1) >= 0.5 ? L : null; }
     personSeen() { return !!(this._lm(11) || this._lm(12) || this._lm(0)); }
     bodyPos(part, axis) {
       const L = this._lm(BODY[part]); if (!L) return -1;
-      return r1(clamp(axis === 'x' ? (1 - L.x) * 100 : (1 - L.y) * 100, 0, 100));
+      return r1(clamp(axis === 'x' ? this._mx(L.x) * 100 : (1 - L.y) * 100, 0, 100));
     }
     armUp(side) {
       if (side === 'BOTH') return this.armUp('LEFT') && this.armUp('RIGHT');
@@ -7287,7 +7302,7 @@ if (window.__wedoLite) document.documentElement.classList.add('lite');
     shoulderTilt() {
       // 화면 오른쪽으로 몸을 기울이면 +, 왼쪽이면 − (도)
       const l = this._lm(11), r = this._lm(12); if (!l || !r) return 0;
-      const L = [(1 - l.x), l.y], R = [(1 - r.x), r.y];
+      const L = [this._mx(l.x), l.y], R = [this._mx(r.x), r.y];
       const [a, b] = L[0] < R[0] ? [L, R] : [R, L];
       return Math.round(Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI);
     }
@@ -7304,7 +7319,7 @@ if (window.__wedoLite) document.documentElement.classList.add('lite');
     handPos(axis) {
       if (!this.hand) return -1;
       const L = this.hand.lm[9]; // 손바닥 가운데
-      return r1(clamp(axis === 'x' ? (1 - L.x) * 100 : (1 - L.y) * 100, 0, 100));
+      return r1(clamp(axis === 'x' ? this._mx(L.x) * 100 : (1 - L.y) * 100, 0, 100));
     }
     _objs(name) { return this.objects.filter((o) => name === 'any' || o.name === name).sort((a, b) => b.score - a.score); }
     objectSeen(name) { return this._objs(name).length > 0; }
@@ -9482,6 +9497,10 @@ is_color_seen('red') / color_x('red') / color_size('red')
   cam.addEventListener('learning', (e) => { if (e.detail !== 'samples') renderLearn(); scheduleSave(); });
   cam.addEventListener('change', renderLearn);
   $('#btnLearn').onclick = () => { ensureDefaultClasses(); openLearn(); };
+  // 🪞 거울 토글 (기억함)
+  const setMirror = (on) => { cam.mirror = on; $('#camMirror').setAttribute('aria-pressed', on ? 'true' : 'false'); try { localStorage.setItem('rm-cam-mirror', on ? '1' : '0'); } catch (e) { /* 무시 */ } };
+  $('#camMirror').onclick = () => setMirror(!cam.mirror);
+  try { setMirror(localStorage.getItem('rm-cam-mirror') !== '0'); } catch (e) { setMirror(true); }
 
   /* ---------- AI 튜터 (점검·설명·미션은 AI 없이, 질문은 이 컴퓨터 안의 AI 로) ---------- */
   let lastErr = '';

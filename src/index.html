@@ -88,6 +88,7 @@ body.resizing{user-select:none}body.resizing iframe,body.resizing #blockArea{poi
 /* AI 카메라 창 */
 .camwin{position:absolute;right:66px;bottom:14px;z-index:40;max-width:calc(100% - 180px);background:#0f1624;color:#e6edf7;border-radius:14px;box-shadow:0 10px 28px rgba(10,20,40,.35);overflow:hidden;display:flex;flex-direction:column}
 .camwin[hidden]{display:none}
+#camMirror[aria-pressed="false"]{opacity:.45}
 .camwin.sz-s{width:240px}.camwin.sz-m{width:340px}.camwin.sz-l{width:480px}
 .cam-head{display:flex;align-items:center;gap:8px;padding:7px 8px 7px 12px;white-space:nowrap;min-width:0;background:#0f766e;cursor:move;user-select:none;touch-action:none;font-size:13px}
 .cam-head .learnbtn{width:auto;padding:0 8px;font-size:12px;font-weight:700;background:#6d28d9;white-space:nowrap;flex:none}
@@ -413,7 +414,7 @@ html.lite .tt-dots{animation:none}
           <b data-i18n="cam_title">AI 카메라</b><span class="cam-status" id="camStatus"></span>
           <span class="spacer"></span>
           <button id="btnLearn" class="learnbtn" data-i18n="learn_btn">🧠 AI 학습하기</button>
-          <button id="camSize" title="S / M / L">⤡</button><button id="camClose" aria-label="close">×</button>
+          <button id="camMirror" aria-pressed="true" data-i18n-title="cam_mirror_title">🪞</button><button id="camSize" title="S / M / L">⤡</button><button id="camClose" aria-label="close">×</button>
         </div>
         <div class="cam-view"><canvas id="camCanvas" width="640" height="480"></canvas><button class="btn primary" id="camPower">카메라 켜기</button></div>
         <div class="cam-modes">

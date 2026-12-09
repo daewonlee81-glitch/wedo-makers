@@ -130,6 +130,8 @@ if (window.__wedoLite) document.documentElement.classList.add('lite');
       this.poseRecId = null; // 모으는 중인 자세 클래스
       // 손 모양 학습 (자세 학습과 같은 방식)
       this.handClasses = []; this.handPred = null; this.handRecId = null;
+      // 거울 모드 (기본 켜짐): 화면을 거울처럼 좌우 뒤집고 X 값도 화면에 보이는 대로. 끄면 카메라가 본 그대로 (카메라를 바깥쪽으로 둘 때)
+      this.mirror = true;
       // 얼굴 학습 (얼굴 사진은 저장하지 않고 특징 숫자만 저장)
       this.faceClasses = []; this.facePred = null; this.faceRecId = null; this.face = null;
       this._faceCv = document.createElement('canvas'); this._faceCv.width = FACE_SIZE; this._faceCv.height = FACE_SIZE;
@@ -276,7 +278,7 @@ if (window.__wedoLite) document.documentElement.classList.add('lite');
             this.objects = (r.detections || []).map((d) => {
               const b = d.boundingBox, c = d.categories[0];
               const cx = (b.originX + b.width / 2) / W, cy = (b.originY + b.height / 2) / H;
-              return { name: c.categoryName, score: c.score, x: r1((1 - cx) * 100), y: r1((1 - cy) * 100), w: b.width / W, h: b.height / H, bx: 1 - (b.originX + b.width) / W, by: b.originY / H };
+              return { name: c.categoryName, score: c.score, x: r1(this._mx(cx) * 100), y: r1((1 - cy) * 100), w: b.width / W, h: b.height / H, bx: this.mirror ? 1 - (b.originX + b.width) / W : b.originX / W, by: b.originY / H };
             });
           }
         } catch (e) { /* 프레임 하나 실패는 무시 */ }
@@ -301,7 +303,7 @@ if (window.__wedoLite) document.documentElement.classList.add('lite');
 
     _colors() {
       const c = this._wctx, W = 80, H = 60;
-      c.save(); c.scale(-1, 1); c.drawImage(this.video, -W, 0, W, H); c.restore(); // 거울
+      this._drawVideo(c, W, H);
       const px = c.getImageData(0, 0, W, H).data;
       const rules = Object.assign({}, COLOR_RULES);
       this.learnedColors.forEach((c) => { rules['u:' + c.id] = (h, s, v) => hueDist(h, c.h) <= c.hr && s >= c.smin && v >= c.vmin; });
@@ -326,8 +328,8 @@ if (window.__wedoLite) document.documentElement.classList.add('lite');
     _draw() {
       const cv = this.canvas; if (!cv) return;
       const ctx = this.ctx, W = cv.width, H = cv.height;
-      ctx.save(); ctx.scale(-1, 1); ctx.drawImage(this.video, -W, 0, W, H); ctx.restore();
-      const P = (lm) => [(1 - lm.x) * W, lm.y * H];
+      this._drawVideo(ctx, W, H);
+      const P = (lm) => [this._mx(lm.x) * W, lm.y * H];
       if (this.pose) {
         ctx.lineWidth = Math.max(2, W / 120); ctx.strokeStyle = '#00e5ff'; ctx.lineCap = 'round';
         POSE_LINES.forEach(([a, b]) => {
@@ -404,12 +406,19 @@ if (window.__wedoLite) document.documentElement.classList.add('lite');
       });
     }
 
+    /** 0~1 의 X 를 화면 기준으로 (거울 모드면 뒤집음) */
+    _mx(x) { return this.mirror ? 1 - x : x; }
+    _drawVideo(ctx, W, H) {
+      if (this.mirror) { ctx.save(); ctx.scale(-1, 1); ctx.drawImage(this.video, -W, 0, W, H); ctx.restore(); }
+      else ctx.drawImage(this.video, 0, 0, W, H);
+    }
+
     /* --- 블록이 읽는 값 --- */
     _lm(i) { const L = this.pose && this.pose[i]; return L && (L.visibility ?? 1) >= 0.5 ? L : null; }
     personSeen() { return !!(this._lm(11) || this._lm(12) || this._lm(0)); }
     bodyPos(part, axis) {
       const L = this._lm(BODY[part]); if (!L) return -1;
-      return r1(clamp(axis === 'x' ? (1 - L.x) * 100 : (1 - L.y) * 100, 0, 100));
+      return r1(clamp(axis === 'x' ? this._mx(L.x) * 100 : (1 - L.y) * 100, 0, 100));
     }
     armUp(side) {
       if (side === 'BOTH') return this.armUp('LEFT') && this.armUp('RIGHT');
@@ -426,7 +435,7 @@ if (window.__wedoLite) document.documentElement.classList.add('lite');
     shoulderTilt() {
       // 화면 오른쪽으로 몸을 기울이면 +, 왼쪽이면 − (도)
       const l = this._lm(11), r = this._lm(12); if (!l || !r) return 0;
-      const L = [(1 - l.x), l.y], R = [(1 - r.x), r.y];
+      const L = [this._mx(l.x), l.y], R = [this._mx(r.x), r.y];
       const [a, b] = L[0] < R[0] ? [L, R] : [R, L];
       return Math.round(Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI);
     }
@@ -443,7 +452,7 @@ if (window.__wedoLite) document.documentElement.classList.add('lite');
     handPos(axis) {
       if (!this.hand) return -1;
       const L = this.hand.lm[9]; // 손바닥 가운데
-      return r1(clamp(axis === 'x' ? (1 - L.x) * 100 : (1 - L.y) * 100, 0, 100));
+      return r1(clamp(axis === 'x' ? this._mx(L.x) * 100 : (1 - L.y) * 100, 0, 100));
     }
     _objs(name) { return this.objects.filter((o) => name === 'any' || o.name === name).sort((a, b) => b.score - a.score); }
     objectSeen(name) { return this._objs(name).length > 0; }

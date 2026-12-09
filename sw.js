@@ -2,7 +2,7 @@
    - 화면(index.html): 인터넷이 되면 항상 새 버전, 끊기면 저장해 둔 것
    - AI 라이브러리·모델(vendor/, models/): 처음 쓸 때 받아 두고 다음부터는 PC에 저장된 것 사용
    - 글꼴(Google Fonts): 저장해 두고 뒤에서 새로 고침 */
-const VERSION = '8a733a77df';
+const VERSION = 'c8bfd6f043';
 const BIG_VERSION = '3830df1810'; // vendor/·models/ 파일이 바뀌면 바뀜
 const CORE = 'wm-core-' + VERSION, BIG = 'wm-big-' + BIG_VERSION, FONT = 'wm-font-v1';
 const CORE_FILES = ['./', './index.html', './manifest.webmanifest', './wedo2.py',

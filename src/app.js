@@ -1164,6 +1164,10 @@ is_color_seen('red') / color_x('red') / color_size('red')
   cam.addEventListener('learning', (e) => { if (e.detail !== 'samples') renderLearn(); scheduleSave(); });
   cam.addEventListener('change', renderLearn);
   $('#btnLearn').onclick = () => { ensureDefaultClasses(); openLearn(); };
+  // 🪞 거울 토글 (기억함)
+  const setMirror = (on) => { cam.mirror = on; $('#camMirror').setAttribute('aria-pressed', on ? 'true' : 'false'); try { localStorage.setItem('rm-cam-mirror', on ? '1' : '0'); } catch (e) { /* 무시 */ } };
+  $('#camMirror').onclick = () => setMirror(!cam.mirror);
+  try { setMirror(localStorage.getItem('rm-cam-mirror') !== '0'); } catch (e) { setMirror(true); }
 
   /* ---------- AI 튜터 (점검·설명·미션은 AI 없이, 질문은 이 컴퓨터 안의 AI 로) ---------- */
   let lastErr = '';
